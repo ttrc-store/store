@@ -791,3 +791,192 @@ ${MANDATORY_TEXT_FOOTER}`;
     text,
   };
 }
+
+// ---------------------------------------------------------------------------
+// 7. 3D Printing Request Received Confirmation Email (Customer)
+// ---------------------------------------------------------------------------
+export interface PrintRequestSubmittedPayload {
+  toEmail: string;
+  customerName: string;
+  requestId: string;
+  requestNumber: string;
+  filename: string;
+  material: string;
+  color: string;
+  quantity: number;
+  dimensionsMm: { x: number; y: number; z: number };
+}
+
+export function renderPrintRequestSubmittedEmail(
+  payload: PrintRequestSubmittedPayload
+): EmailRenderResult {
+  const trackingUrl = `${STORE_URL}/3d-printing/quote/${encodeURIComponent(payload.requestId)}`;
+  const lookupUrl = `${STORE_URL}/track-order?ref=${encodeURIComponent(payload.requestNumber)}`;
+  const subject = `3D Print Request Received: ${payload.requestNumber} — TTRC Store`;
+
+  const htmlContent = `
+    <div style="margin-bottom: 20px;">
+      <span style="display: inline-block; background-color: #EEE8FA; color: #6721F2; font-family: 'Space Grotesk', sans-serif; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 6px; text-transform: uppercase; letter-spacing: 0.5px;">
+        CAD Engineering Review
+      </span>
+      <h1 style="font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 22px; font-weight: 800; color: #1E0D45; margin: 12px 0 8px 0;">
+        3D Print Request Submitted
+      </h1>
+      <p style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 14px; color: #6D6A6A; line-height: 1.6; margin: 0;">
+        Hi ${escapeHtml(payload.customerName)}, we have received your CAD model and print specifications. Our engineers are checking wall thickness, slicing compatibility, and print orientation to prepare your official quotation.
+      </p>
+    </div>
+
+    <div style="background-color: #EEE8FA; border-radius: 12px; padding: 18px 20px; margin: 0 0 20px 0;">
+      <table width="100%" border="0" cellspacing="0" cellpadding="0">
+        <tr>
+          <td style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; color: #6D6A6A; padding-bottom: 6px;">Request Reference:</td>
+          <td align="right" style="font-family: 'Space Grotesk', monospace; font-size: 14px; color: #1E0D45; font-weight: 800; padding-bottom: 6px;">${escapeHtml(payload.requestNumber)}</td>
+        </tr>
+        <tr>
+          <td style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; color: #6D6A6A; padding-bottom: 6px;">CAD Model:</td>
+          <td align="right" style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; color: #1E0D45; font-weight: 600; padding-bottom: 6px;">${escapeHtml(payload.filename)}</td>
+        </tr>
+        <tr>
+          <td style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; color: #6D6A6A; padding-bottom: 6px;">Material &amp; Color:</td>
+          <td align="right" style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; color: #1E0D45; font-weight: 600; padding-bottom: 6px;">${escapeHtml(payload.material)} (${escapeHtml(payload.color)}) &times; ${payload.quantity}</td>
+        </tr>
+        <tr>
+          <td style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; color: #6D6A6A;">Dimensions:</td>
+          <td align="right" style="font-family: 'Space Grotesk', monospace; font-size: 13px; color: #844AFB; font-weight: 700;">${payload.dimensionsMm.x} &times; ${payload.dimensionsMm.y} &times; ${payload.dimensionsMm.z} mm</td>
+        </tr>
+      </table>
+    </div>
+
+    <div style="text-align: center; margin: 26px 0 14px 0;">
+      <a href="${trackingUrl}" target="_blank" style="display: inline-block; background-color: #844AFB; color: #FFFFFF; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 14px; padding: 13px 28px; border-radius: 10px; text-decoration: none; box-shadow: 0 4px 12px rgba(132, 74, 251, 0.25);">
+        Track Print Request &rarr;
+      </a>
+    </div>
+
+    <p style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 12px; color: #6D6A6A; text-align: center; line-height: 1.5; margin: 0;">
+      You can also track anytime without logging in at <a href="${lookupUrl}" style="color: #844AFB; font-weight: 600; text-decoration: none;">${STORE_URL}/track-order</a> using reference <strong>${escapeHtml(payload.requestNumber)}</strong>.
+    </p>
+  `;
+
+  const text = `3D Print Request Received: ${payload.requestNumber}
+
+Hi ${payload.customerName},
+We received your 3D CAD model (${payload.filename}) for ${payload.material} (${payload.color}) x ${payload.quantity}.
+Dimensions: ${payload.dimensionsMm.x} x ${payload.dimensionsMm.y} x ${payload.dimensionsMm.z} mm
+
+Track live status & quotation: ${trackingUrl}
+Track anytime without login: ${lookupUrl}
+
+—
+${MANDATORY_TEXT_FOOTER}`;
+
+  return {
+    subject,
+    html: baseLayout('3D Print Request Received', htmlContent),
+    text,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 8. Official 3D Print Quotation Ready Email (Customer)
+// ---------------------------------------------------------------------------
+export interface PrintQuoteSentPayload {
+  toEmail: string;
+  customerName: string;
+  requestId: string;
+  requestNumber: string;
+  quoteNumber: string;
+  version: number;
+  filename: string;
+  totalPaise: number;
+  leadTimeDays: number;
+  validUntil: Date;
+  technicalRemarks?: string;
+}
+
+export function renderPrintQuoteSentEmail(payload: PrintQuoteSentPayload): EmailRenderResult {
+  const trackingUrl = `${STORE_URL}/3d-printing/quote/${encodeURIComponent(payload.requestId)}`;
+  const totalFormatted = `₹${(payload.totalPaise / 100).toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+  const validDate = payload.validUntil.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+  const subject = `Official Quotation Ready: ${payload.requestNumber} (${totalFormatted}) — TTRC Store`;
+
+  const htmlContent = `
+    <div style="margin-bottom: 20px;">
+      <span style="display: inline-block; background-color: #EEE8FA; color: #6721F2; font-family: 'Space Grotesk', sans-serif; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 6px; text-transform: uppercase; letter-spacing: 0.5px;">
+        Quotation Ready &bull; V${payload.version}
+      </span>
+      <h1 style="font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 22px; font-weight: 800; color: #1E0D45; margin: 12px 0 8px 0;">
+        Your 3D Print Quotation is Ready
+      </h1>
+      <p style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 14px; color: #6D6A6A; line-height: 1.6; margin: 0;">
+        Hi ${escapeHtml(payload.customerName)}, our engineers have inspected <strong>${escapeHtml(payload.filename)}</strong> and verified printability. Your itemized quotation is ready for review and checkout.
+      </p>
+    </div>
+
+    <div style="background-color: #EEE8FA; border-radius: 12px; padding: 18px 20px; margin: 0 0 20px 0;">
+      <table width="100%" border="0" cellspacing="0" cellpadding="0">
+        <tr>
+          <td style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; color: #6D6A6A; padding-bottom: 6px;">Request Reference:</td>
+          <td align="right" style="font-family: 'Space Grotesk', monospace; font-size: 13px; color: #1E0D45; font-weight: 700; padding-bottom: 6px;">${escapeHtml(payload.requestNumber)}</td>
+        </tr>
+        <tr>
+          <td style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; color: #6D6A6A; padding-bottom: 6px;">Quotation ID:</td>
+          <td align="right" style="font-family: 'Space Grotesk', monospace; font-size: 13px; color: #1E0D45; font-weight: 700; padding-bottom: 6px;">${escapeHtml(payload.quoteNumber)}</td>
+        </tr>
+        <tr>
+          <td style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; color: #6D6A6A; padding-bottom: 6px;">Estimated Lead Time:</td>
+          <td align="right" style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; color: #1E0D45; font-weight: 600; padding-bottom: 6px;">${payload.leadTimeDays} Working Days</td>
+        </tr>
+        <tr>
+          <td style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; color: #6D6A6A; padding-bottom: 8px;">Valid Until:</td>
+          <td align="right" style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; color: #1E0D45; font-weight: 600; padding-bottom: 8px;">${escapeHtml(validDate)}</td>
+        </tr>
+        <tr>
+          <td style="font-family: 'Space Grotesk', sans-serif; font-size: 14px; color: #1E0D45; font-weight: 700; padding-top: 8px; border-top: 1px solid #D8CCF8;">Total Payable:</td>
+          <td align="right" style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; color: #844AFB; font-weight: 800; padding-top: 8px; border-top: 1px solid #D8CCF8;">${totalFormatted}</td>
+        </tr>
+      </table>
+    </div>
+
+    ${payload.technicalRemarks ? `
+      <div style="margin: 0 0 20px 0; padding: 14px 16px; border: 1px solid #EEE8FA; border-radius: 10px; background-color: #FDFDFD;">
+        <div style="font-family: 'Space Grotesk', sans-serif; font-size: 11px; font-weight: 700; text-transform: uppercase; color: #6721F2; margin-bottom: 4px; letter-spacing: 0.5px;">Engineering Notes</div>
+        <p style="margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; color: #1E293B; line-height: 1.5;">${escapeHtml(payload.technicalRemarks)}</p>
+      </div>
+    ` : ''}
+
+    <div style="text-align: center; margin: 26px 0 10px 0;">
+      <a href="${trackingUrl}" target="_blank" style="display: inline-block; background-color: #844AFB; color: #FFFFFF; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 14px; padding: 13px 28px; border-radius: 10px; text-decoration: none; box-shadow: 0 4px 12px rgba(132, 74, 251, 0.25);">
+        View Quote &amp; Accept Order &rarr;
+      </a>
+    </div>
+  `;
+
+  const text = `Your 3D Print Quotation is Ready: ${payload.quoteNumber}
+
+Hi ${payload.customerName},
+Reference: ${payload.requestNumber}
+Model: ${payload.filename}
+Total Payable: ${totalFormatted}
+Lead Time: ${payload.leadTimeDays} Working Days
+Valid Until: ${validDate}
+${payload.technicalRemarks ? `Engineering Notes: ${payload.technicalRemarks}\n` : ''}
+Review breakdown & accept quotation online: ${trackingUrl}
+
+—
+${MANDATORY_TEXT_FOOTER}`;
+
+  return {
+    subject,
+    html: baseLayout('Official 3D Print Quotation Ready', htmlContent),
+    text,
+  };
+}

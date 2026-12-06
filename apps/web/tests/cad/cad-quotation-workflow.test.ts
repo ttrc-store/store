@@ -5,6 +5,10 @@ import {
   verifyCadSignedToken,
 } from '@/lib/cad/storage';
 import { analyzeMeshGeometry } from '@/lib/cad/geometry';
+import {
+  renderPrintRequestSubmittedEmail,
+  renderPrintQuoteSentEmail,
+} from '@/lib/email/templates';
 
 describe('TTRC Store 3D Printing CAD-to-Quotation Architecture Tests', () => {
   describe('1. Private Storage & Cryptographic Signed Token Access', () => {
@@ -130,6 +134,52 @@ describe('TTRC Store 3D Printing CAD-to-Quotation Architecture Tests', () => {
 
       const totalPaise = subtotal + taxPaise;
       expect(totalPaise).toBe(145140); // ₹1,451.40
+    });
+  });
+
+  describe('4. 3D Printing Email Notifications & Tracking Links', () => {
+    it('renders request submission email with direct tracker link, guest lookup URL, and escaped content', () => {
+      const rendered = renderPrintRequestSubmittedEmail({
+        toEmail: 'maker@example.com',
+        customerName: 'Arun <Maker>',
+        requestId: '6afd6d526bfa3b07ebbb1db6',
+        requestNumber: 'TTRC-3DP-2026-0001',
+        filename: 'robot_arm.stl',
+        material: 'PETG',
+        color: 'TTRC Violet',
+        quantity: 2,
+        dimensionsMm: { x: 54.75, y: 21.5, z: 21.5 },
+      });
+
+      expect(rendered.subject).toContain('TTRC-3DP-2026-0001');
+      expect(rendered.html).toContain('/3d-printing/quote/6afd6d526bfa3b07ebbb1db6');
+      expect(rendered.html).toContain('/track-order?ref=TTRC-3DP-2026-0001');
+      expect(rendered.html).toContain('Arun &lt;Maker&gt;');
+      expect(rendered.html).not.toContain('Arun <Maker>');
+      expect(rendered.text).toContain('TTRC-3DP-2026-0001');
+    });
+
+    it('renders official quotation email with total INR amount and direct acceptance link', () => {
+      const rendered = renderPrintQuoteSentEmail({
+        toEmail: 'maker@example.com',
+        customerName: 'Arun Kumar',
+        requestId: '6afd6d526bfa3b07ebbb1db6',
+        requestNumber: 'TTRC-3DP-2026-0001',
+        quoteNumber: 'TTRC-3DP-2026-0001-Q-V1',
+        version: 1,
+        filename: 'robot_arm.stl',
+        totalPaise: 145140,
+        leadTimeDays: 3,
+        validUntil: new Date('2026-12-20T00:00:00Z'),
+        technicalRemarks: 'Oriented flat for optimal layer strength.',
+      });
+
+      expect(rendered.subject).toContain('TTRC-3DP-2026-0001');
+      expect(rendered.subject).toContain('1,451.40');
+      expect(rendered.html).toContain('TTRC-3DP-2026-0001-Q-V1');
+      expect(rendered.html).toContain('/3d-printing/quote/6afd6d526bfa3b07ebbb1db6');
+      expect(rendered.html).toContain('Oriented flat for optimal layer strength.');
+      expect(rendered.text).toContain('/3d-printing/quote/6afd6d526bfa3b07ebbb1db6');
     });
   });
 });

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { connectToDatabase } from '@/lib/mongodb/client';
 import {
@@ -6,6 +7,7 @@ import {
   PrintQuoteModel,
 } from '@/lib/mongodb/models';
 import { requireAdmin } from '@/lib/auth-helpers';
+import { sendPrintQuoteSentEmail } from '@/lib/email/resend';
 
 export const dynamic = 'force-dynamic';
 
@@ -105,6 +107,33 @@ export async function POST(req: NextRequest) {
     });
 
     await request.save();
+
+    // Send Official Quotation Ready email with direct link to /3d-printing/quote/[id]
+    try {
+      await sendPrintQuoteSentEmail({
+        toEmail: request.customer.email,
+        customerName: request.customer.name,
+        requestId: request._id.toString(),
+        requestNumber: request.request_number,
+        quoteNumber,
+        version: nextVersion,
+        filename: request.file.original_filename,
+        totalPaise: data.totalPaise,
+        leadTimeDays: data.leadTimeDays,
+        validUntil,
+        technicalRemarks: data.technicalRemarks || undefined,
+      });
+    } catch (emailErr) {
+      console.warn('[3D Print Quote] Quote notification email failed:', emailErr);
+    }
+
+    try {
+      revalidatePath('/admin/3d-printing');
+      revalidatePath('/admin/3d-printing/requests');
+      revalidatePath('/account/print-requests');
+    } catch {
+      // Safe fallback
+    }
 
     return NextResponse.json({
       success: true,

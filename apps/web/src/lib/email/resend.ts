@@ -24,12 +24,16 @@ import {
   renderSecurityAlertEmail,
   renderDesignTestEmail,
   renderEnquiryNotificationEmail,
+  renderPrintRequestSubmittedEmail,
+  renderPrintQuoteSentEmail,
   OrderConfirmationPayload,
   PaymentConfirmationPayload,
   OrderStatusPayload,
   BackInStockPayload,
   SecurityAlertPayload,
   EnquiryNotificationPayload,
+  PrintRequestSubmittedPayload,
+  PrintQuoteSentPayload,
 } from './templates';
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
@@ -404,6 +408,38 @@ export async function sendEnquiryNotificationEmail(payload: EnquiryNotificationP
     rendered.html,
     rendered.text,
     'P2'
+  );
+}
+
+/**
+ * P1: Send 3D Print Request Submitted Confirmation Email with Tracking Link
+ */
+export async function sendPrintRequestSubmittedEmail(
+  payload: PrintRequestSubmittedPayload
+): Promise<SendEmailResult> {
+  const rendered = renderPrintRequestSubmittedEmail(payload);
+  return dispatchWithRetry(
+    payload.toEmail,
+    rendered.subject,
+    rendered.html,
+    rendered.text,
+    'P1'
+  );
+}
+
+/**
+ * P1: Send 3D Print Official Quotation Ready Email with Tracking & Payment Link
+ */
+export async function sendPrintQuoteSentEmail(
+  payload: PrintQuoteSentPayload
+): Promise<SendEmailResult> {
+  const rendered = renderPrintQuoteSentEmail(payload);
+  return dispatchWithRetry(
+    payload.toEmail,
+    rendered.subject,
+    rendered.html,
+    rendered.text,
+    'P1'
   );
 }
 

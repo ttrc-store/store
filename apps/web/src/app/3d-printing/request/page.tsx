@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CADViewerDynamic } from '@/components/cad/cad-viewer-client';
 import { GeometryAnalysisResult } from '@/lib/cad/geometry';
+import { getAccountOverviewAction } from '@/actions/account';
+import { getCurrentUserAction } from '@/actions/auth';
 import {
   UploadCloud,
   Box,
@@ -87,6 +89,8 @@ export default function CADRequestStudioPage() {
   const [purpose, setPurpose] = useState<string>('prototype');
 
   // Customer Contact State
+  const [loggedInEmail, setLoggedInEmail] = useState<string | null>(null);
+  const [authLoaded, setAuthLoaded] = useState<boolean>(false);
   const [customerName, setCustomerName] = useState<string>('');
   const [customerEmail, setCustomerEmail] = useState<string>('');
   const [customerMobile, setCustomerMobile] = useState<string>('');
@@ -98,22 +102,40 @@ export default function CADRequestStudioPage() {
 
   // Auto-fill logged-in user profile if available
   useEffect(() => {
+    let active = true;
     async function fetchUser() {
       try {
-        const res = await fetch('/api/account/me');
-        if (res.ok) {
-          const data = await res.json();
-          if (data.user) {
-            setCustomerName(data.user.full_name || '');
-            setCustomerEmail(data.user.email || '');
-            if (data.user.phone) setCustomerMobile(data.user.phone);
+        const user = await getCurrentUserAction();
+        if (!active) return;
+        if (user) {
+          setLoggedInEmail(user.email);
+          setCustomerName((prev) => prev || user.fullName || '');
+          setCustomerEmail((prev) => prev || user.email || '');
+
+          const overview = await getAccountOverviewAction();
+          if (active && overview && !('error' in overview) && overview.profile) {
+            if (overview.profile.fullName) {
+              setCustomerName((prev) => prev || overview.profile.fullName);
+            }
+            if (overview.profile.phone) {
+              const digits = overview.profile.phone.replace(/\D/g, '').slice(-10);
+              if (digits.length === 10) setCustomerMobile((prev) => prev || digits);
+            }
+            if (overview.defaultAddress?.city) {
+              setCustomerCity((prev) => prev || overview.defaultAddress!.city || '');
+            }
           }
         }
       } catch {
         // Guest user
+      } finally {
+        if (active) setAuthLoaded(true);
       }
     }
     fetchUser();
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Sync available colors when material changes
@@ -611,12 +633,43 @@ export default function CADRequestStudioPage() {
 
               {/* Section 2: Mandatory Customer Contact Details */}
               <div>
-                <div className="flex items-center gap-2 pb-2 border-b border-slate-100 mb-4">
+                <div className="flex items-center gap-2 pb-2 border-b border-slate-100 mb-3">
                   <User className="w-5 h-5 text-[#844AFB]" />
                   <h3 className="font-bold text-slate-900 text-sm uppercase tracking-wide">
                     2. Customer Contact Details
                   </h3>
                 </div>
+
+                {authLoaded && (
+                  loggedInEmail ? (
+                    <div className="mb-3 p-2.5 rounded-lg bg-[#EEE8FA]/70 border border-[#AF87F8]/40 text-[11px] text-slate-700 flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-[#844AFB] shrink-0" />
+                      <span>
+                        Signed in as <strong className="text-slate-900">{loggedInEmail}</strong> — saved automatically to your{' '}
+                        <Link href="/account/print-requests" className="text-[#844AFB] font-bold hover:underline">
+                          Account Dashboard
+                        </Link>
+                        .
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="mb-3 p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <span>
+                        Continue as guest &amp; track anytime via{' '}
+                        <Link href="/track-order" className="text-[#844AFB] font-semibold hover:underline">
+                          Track Order
+                        </Link>{' '}
+                        using your Reference ID, or sign in to save to your account.
+                      </span>
+                      <Link
+                        href="/login?redirectTo=/3d-printing/request"
+                        className="text-[#844AFB] font-bold hover:underline shrink-0"
+                      >
+                        Sign In &rarr;
+                      </Link>
+                    </div>
+                  )
+                )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
                   <div>

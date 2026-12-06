@@ -3,6 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useSearchParams } from 'next/navigation';
 import {
   Mail,
   Lock,
@@ -21,7 +22,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { loginAction } from '@/actions/auth';
 
-export default function LoginPage() {
+function LoginContent() {
+  const searchParams = useSearchParams();
+  const redirectTarget = searchParams.get('redirectTo') || searchParams.get('redirect') || '';
+
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [showPassword, setShowPassword] = React.useState(false);
@@ -35,6 +39,9 @@ export default function LoginPage() {
     // Ensure identifier is passed as both identifier and email for complete backend compatibility
     formData.set('identifier', identifier.trim());
     formData.set('email', identifier.trim());
+    if (redirectTarget) {
+      formData.set('redirectTo', redirectTarget);
+    }
     const res = await loginAction(formData);
     if (res?.error) {
       setError(res.error);
@@ -83,7 +90,7 @@ export default function LoginPage() {
           </div>
 
           <div className="pt-8">
-            <Link href="/register" className="block">
+            <Link href={redirectTarget ? `/register?redirect=${encodeURIComponent(redirectTarget)}` : '/register'} className="block">
               <Button
                 variant="outline"
                 className="w-full h-11 bg-white/10 hover:bg-white text-white hover:text-[#1E0D45] border-white/30 font-bold text-xs rounded-xl transition-all"
@@ -216,5 +223,19 @@ export default function LoginPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <React.Suspense
+      fallback={
+        <div className="min-h-[85vh] bg-[#F7F8FA] flex items-center justify-center p-6 text-xs text-slate-500">
+          Loading sign in...
+        </div>
+      }
+    >
+      <LoginContent />
+    </React.Suspense>
   );
 }

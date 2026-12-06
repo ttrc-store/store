@@ -179,7 +179,8 @@ export default function Footer() {
           </h4>
           <ul className="space-y-2 text-xs">
             <li><Link href="/account" className="text-slate-600 hover:text-[#844AFB] transition-colors">My Account</Link></li>
-            <li><Link href="/orders" className="text-slate-600 hover:text-[#844AFB] transition-colors">Track Orders</Link></li>
+            <li><Link href="/track-order" className="text-slate-600 hover:text-[#844AFB] transition-colors">Track Order &amp; 3D Print</Link></li>
+            <li><Link href="/account/print-requests" className="text-slate-600 hover:text-[#844AFB] transition-colors">My 3D Print Requests</Link></li>
             <li><Link href="/account/wishlist" className="text-slate-600 hover:text-[#844AFB] transition-colors">Wishlist</Link></li>
             <li><Link href="/cart" className="text-slate-600 hover:text-[#844AFB] transition-colors">Shopping Cart</Link></li>
             <li><Link href="/shipping-policy" className="text-slate-600 hover:text-[#844AFB] transition-colors">Shipping Info</Link></li>

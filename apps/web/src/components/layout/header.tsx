@@ -149,7 +149,7 @@ export default function Header({ user: initialUser, categories }: HeaderProps) {
             <span>RoboRun 2027</span>
           </Link>
           <span className="text-slate-700" aria-hidden="true"> · </span>
-          <Link href={user ? '/account/orders' : '/login?redirect=/account/orders'} className="hover:text-white transition-colors">
+          <Link href="/track-order" className="hover:text-white transition-colors">
             Track Order
           </Link>
           <span className="sr-only">. </span>

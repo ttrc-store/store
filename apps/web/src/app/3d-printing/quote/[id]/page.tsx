@@ -205,6 +205,26 @@ export default function CustomerQuoteTrackingPage({
           </div>
         </div>
 
+        {/* Tracking Info Strip */}
+        <div className="bg-[#EEE8FA]/60 border border-[#AF87F8]/40 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-700">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-[#844AFB] shrink-0" />
+            <span>
+              Tracking updates are sent to <strong>{request.customer.email}</strong>. You can revisit anytime via{' '}
+              <Link href={`/track-order?ref=${encodeURIComponent(request.request_number)}`} className="text-[#844AFB] font-bold hover:underline">
+                Track Order
+              </Link>{' '}
+              using Reference <code className="font-mono font-bold text-slate-900">{request.request_number}</code> + your Email/Mobile.
+            </span>
+          </div>
+          <Link
+            href="/account/print-requests"
+            className="text-[#844AFB] font-bold hover:underline shrink-0"
+          >
+            My Print Requests &rarr;
+          </Link>
+        </div>
+
         {/* Dual Lifecycle Stepper */}
         <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-xs">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-4">

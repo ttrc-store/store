@@ -8,6 +8,7 @@ import {
   PrintPrinterModel,
 } from '@/lib/mongodb/models';
 import { getCurrentUser } from '@/lib/auth-helpers';
+import { sendPrintRequestSubmittedEmail } from '@/lib/email/resend';
 
 export const dynamic = 'force-dynamic';
 
@@ -165,6 +166,23 @@ export async function POST(req: NextRequest) {
     // Link request ID to file record
     fileRecord.request_id = newRequest._id.toString();
     await fileRecord.save();
+
+    // Dispatch transactional confirmation email with direct tracking link (non-blocking)
+    try {
+      await sendPrintRequestSubmittedEmail({
+        toEmail: newRequest.customer.email,
+        customerName: newRequest.customer.name,
+        requestId: newRequest._id.toString(),
+        requestNumber,
+        filename: newRequest.file.original_filename,
+        material: newRequest.configuration.material,
+        color: newRequest.configuration.color,
+        quantity: newRequest.configuration.quantity,
+        dimensionsMm: newRequest.analysis.normalized_dimensions_mm,
+      });
+    } catch (emailErr) {
+      console.warn('[3D Print Request] Confirmation email failed:', emailErr);
+    }
 
     try {
       revalidatePath('/admin/3d-printing');
