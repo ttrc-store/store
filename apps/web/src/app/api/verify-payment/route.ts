@@ -6,6 +6,7 @@ import { OrderModel, AuditLogModel, CheckoutSessionModel, ProductModel, CouponMo
 import { getAuthenticatedUser } from '@/lib/auth-helpers';
 import { getNextSequenceId, generateBillNumber } from '@/lib/id-generator';
 import { sendOrderConfirmation, sendPaymentConfirmation } from '@/lib/email/resend';
+import { syncOrderToShiprocket } from '@/lib/shipping/sync-order';
 
 /**
  * POST /api/verify-payment
@@ -288,6 +289,13 @@ export async function POST(request: Request) {
         }
       }
 
+      // Push order to Shiprocket automatically (non-blocking)
+      try {
+        await syncOrderToShiprocket(order, { actorId: user?.id || 'system:verify-payment' });
+      } catch (shipErr) {
+        console.warn('[verify-payment] Non-blocking Shiprocket sync skipped/failed:', shipErr);
+      }
+
       return NextResponse.json({
         success: true,
         verified: true,
@@ -484,6 +492,13 @@ export async function POST(request: Request) {
       } catch (emailErr) {
         console.warn('[verify-payment] Email dispatch failed:', emailErr);
       }
+    }
+
+    // Push newly paid order to Shiprocket automatically (non-blocking)
+    try {
+      await syncOrderToShiprocket(createdOrder, { actorId: user?.id || 'system:verify-payment' });
+    } catch (shipErr) {
+      console.warn('[verify-payment] Non-blocking Shiprocket sync skipped/failed:', shipErr);
     }
 
     return NextResponse.json({

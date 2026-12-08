@@ -1,10 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb/client';
 import { PincodeModel } from '@/lib/mongodb/models';
+import {
+  checkPincodeServiceability,
+  isShiprocketConfigured,
+} from '@/lib/shipping/shiprocket';
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const pincode = searchParams.get('pincode')?.trim() || '';
+  const weightGrams = Number(searchParams.get('weight')) || 500;
+  const surfaceOnly = searchParams.get('surfaceOnly') === 'true';
 
   if (!pincode || !/^\d{6}$/.test(pincode)) {
     return NextResponse.json(
@@ -26,9 +32,27 @@ export async function GET(req: NextRequest) {
         city: dbPincode.city,
         state: dbPincode.state,
         estimatedDays: 'Dispatch within 10 days (2–4 Days Transit)',
-        courierName: 'Delhivery / BlueDart',
+        courierName: surfaceOnly ? 'Surface Courier (Battery Safe)' : 'Delhivery / BlueDart',
         codAvailable: false,
       });
+    }
+
+    // 1.5 Check live Shiprocket Serviceability API if credentials are configured
+    if (isShiprocketConfigured()) {
+      const srResult = await checkPincodeServiceability(pincode, weightGrams, false, surfaceOnly);
+      if (srResult.isServiceable) {
+        return NextResponse.json({
+          pincode,
+          isServiceable: true,
+          city: srResult.city,
+          state: srResult.state,
+          estimatedDays: `Estimated ${srResult.estimatedDays.min}–${srResult.estimatedDays.max} Days Transit`,
+          courierName: srResult.courierName,
+          freightChargePaise: srResult.freightChargePaise,
+          codAvailable: srResult.codAvailable,
+          surfaceOnly,
+        });
+      }
     }
 
     // 2. Authoritative pan-India postal zone resolution (Origin: Tamil Nadu)

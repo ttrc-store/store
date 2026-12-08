@@ -532,6 +532,10 @@ export async function getAdminOrderDetailAction(orderId: string): Promise<{
     razorpay_signature?: string;
     tracking_number?: string;
     tracking_url?: string;
+    courier_name?: string;
+    shiprocket_order_id?: number;
+    shiprocket_shipment_id?: number;
+    shipping_label_url?: string;
     notes?: string;
     created_at: string;
     updated_at: string;
@@ -631,6 +635,10 @@ export async function getAdminOrderDetailAction(orderId: string): Promise<{
         razorpay_signature: order.razorpay_signature,
         tracking_number: order.tracking_number,
         tracking_url: order.tracking_url,
+        courier_name: order.courier_name,
+        shiprocket_order_id: order.shiprocket_order_id,
+        shiprocket_shipment_id: order.shiprocket_shipment_id,
+        shipping_label_url: order.shipping_label_url,
         notes: order.notes,
         created_at: order.created_at.toISOString(),
         updated_at: order.updated_at.toISOString(),

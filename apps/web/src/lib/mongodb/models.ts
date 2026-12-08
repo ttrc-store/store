@@ -351,7 +351,7 @@ export interface IOrder extends Document {
   order_number: string;
   user_id?: string;
   guest_email?: string;
-  status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled' | 'refunded';
+  status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled' | 'refunded' | 'return_requested' | 'returned';
   payment_status: 'pending' | 'paid' | 'failed' | 'refunded';
   payment_method: 'cod' | 'razorpay';
   subtotal: number;
@@ -369,6 +369,10 @@ export interface IOrder extends Document {
   bill_number?: string;
   tracking_number?: string;
   tracking_url?: string;
+  courier_name?: string;
+  shiprocket_order_id?: number;
+  shiprocket_shipment_id?: number;
+  shipping_label_url?: string;
   guest_invoice_token_hash?: string;
   guest_invoice_token_revoked?: boolean;
   notes?: string;
@@ -403,7 +407,7 @@ const OrderSchema = new Schema<IOrder>(
     guest_email: { type: String },
     status: {
       type: String,
-      enum: ['pending', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'],
+      enum: ['pending', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded', 'return_requested', 'returned'],
       default: 'pending',
     },
     payment_status: {
@@ -427,6 +431,10 @@ const OrderSchema = new Schema<IOrder>(
     bill_number: { type: String, unique: true, sparse: true },
     tracking_number: { type: String },
     tracking_url: { type: String },
+    courier_name: { type: String },
+    shiprocket_order_id: { type: Number },
+    shiprocket_shipment_id: { type: Number },
+    shipping_label_url: { type: String },
     guest_invoice_token_hash: { type: String, index: true },
     guest_invoice_token_revoked: { type: Boolean, default: false },
     notes: { type: String },

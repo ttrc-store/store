@@ -10,6 +10,7 @@ import { revalidatePath } from 'next/cache';
 import { invalidateCatalogCache } from '@/lib/mongodb/catalog';
 import { notifySubscribersOnRestock } from '@/actions/stock-subscriptions';
 import { sendOrderStatusUpdate } from '@/lib/email/resend';
+import { syncOrderToShiprocket } from '@/lib/shipping/sync-order';
 
 function revalidateCatalog(slug?: string, oldSlug?: string) {
   try {
@@ -721,6 +722,56 @@ export async function updateOrderStatusAction(
   } catch (err: any) {
     console.error('[Admin updateOrderStatus error]', err);
     return { error: err.message || 'Failed to update order status.' };
+  }
+}
+
+export async function pushOrderToShiprocketAction(orderId: string) {
+  if (!orderId) return { error: 'Order ID is required' };
+
+  const auth = await requireAdmin();
+  if ('error' in auth) return { error: auth.error };
+
+  try {
+    await connectToDatabase();
+    const order = await OrderModel.findById(orderId);
+    if (!order) return { error: 'Order not found in database.' };
+
+    if (order.status === 'cancelled' || order.status === 'refunded') {
+      return { error: `Cannot push a ${order.status} order to Shiprocket.` };
+    }
+
+    if (order.payment_method !== 'cod' && order.payment_status !== 'paid') {
+      return {
+        error: 'Cannot push an unpaid online order to Shiprocket. Wait for Razorpay confirmation first.',
+      };
+    }
+
+    const result = await syncOrderToShiprocket(order, {
+      actorId: auth.user.id,
+      assignAwbAndLabel: true,
+    });
+
+    if (!result.synced) {
+      return { error: result.error || 'Failed to push order to Shiprocket.' };
+    }
+
+    revalidatePath('/admin/orders');
+    revalidatePath(`/admin/orders/${orderId}`);
+
+    return {
+      success: true,
+      shiprocketOrderId: result.shiprocketOrderId,
+      shipmentId: result.shipmentId,
+      awbCode: result.awbCode,
+      courierName: result.courierName,
+      labelUrl: result.labelUrl,
+      warning: result.error,
+    };
+  } catch (err: unknown) {
+    console.error('[Admin pushOrderToShiprocket error]', err);
+    return {
+      error: err instanceof Error ? err.message : 'Failed to sync order with Shiprocket.',
+    };
   }
 }
 

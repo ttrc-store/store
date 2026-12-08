@@ -28,8 +28,11 @@ This dictionary lists all required and optional environment variables for TTRC S
 
 | Variable Name | Required | Default / Description |
 |---|---|---|
-| `SHIPROCKET_EMAIL` | Optional | Shiprocket account email |
-| `SHIPROCKET_PASSWORD` | Optional (Server-only) | Shiprocket account password |
+| `SHIPROCKET_EMAIL` | Optional | Shiprocket API user email |
+| `SHIPROCKET_PASSWORD` | Optional (Server-only) | Shiprocket API user password |
+| `SHIPROCKET_PICKUP_PINCODE` | Optional | `641107` (Warehouse pickup pincode: Sri Vari Garden, Kurumbapalayam SSKulam, Coimbatore) |
+| `SHIPROCKET_PICKUP_LOCATION` | Optional | `Primary` (Pickup location nickname configured in Shiprocket) |
+| `SHIPPING_WEBHOOK_SECRET` | Optional (Server-only) | Custom secret token pasted in Shiprocket Webhooks (`x-api-key` or `Authorization`) |
 
 ---
 

@@ -4,6 +4,7 @@ import { connectToDatabase } from '@/lib/mongodb/client';
 import { OrderModel, ProductModel, AuditLogModel, CheckoutSessionModel, CouponModel } from '@/lib/mongodb/models';
 import { getNextSequenceId, generateBillNumber } from '@/lib/id-generator';
 import { sendOrderConfirmation, sendPaymentConfirmation } from '@/lib/email/resend';
+import { syncOrderToShiprocket } from '@/lib/shipping/sync-order';
 
 /**
  * Razorpay Webhook Handler.
@@ -103,6 +104,12 @@ export async function POST(request: Request) {
             await order.save();
             console.log(`[Razorpay Webhook] ✅ Payment captured for order ${order.order_number} (Bill: ${order.bill_number})`);
 
+            try {
+              await syncOrderToShiprocket(order, { actorId: 'webhook:razorpay' });
+            } catch (shipErr) {
+              console.warn('[Razorpay Webhook] Non-blocking Shiprocket sync warning:', shipErr);
+            }
+
             // Idempotent transactional email dispatch
             if (!order.confirmation_email_sent) {
               const recipientEmail = order.shipping_address?.email || order.guest_email;
@@ -193,6 +200,12 @@ export async function POST(request: Request) {
               await session.save();
 
               console.log(`[Razorpay Webhook] ✅ Created and captured order ${newOrderNumber} from staged session (Bill: ${newBillNumber})`);
+
+              try {
+                await syncOrderToShiprocket(createdOrder, { actorId: 'webhook:razorpay' });
+              } catch (shipErr) {
+                console.warn('[Razorpay Webhook] Non-blocking Shiprocket sync warning:', shipErr);
+              }
 
               const recipientEmail = createdOrder.shipping_address?.email || createdOrder.guest_email;
               if (recipientEmail) {
