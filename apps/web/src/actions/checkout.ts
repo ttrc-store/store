@@ -11,6 +11,8 @@ import { getRazorpayClient, isRazorpayConfigured } from '@/lib/razorpay';
 
 import { checkRateLimit } from '@/lib/security/rate-limiter';
 import { getNextSequenceId } from '@/lib/id-generator';
+import { checkPincodeServiceability } from '@/lib/shipping/shiprocket';
+import { TTRC_STANDARD_HANDLING_FEE_PAISE } from '@/lib/shipping/constants';
 
 const CheckoutItemSchema = z.object({
   productId: z.string().min(1),
@@ -218,9 +220,27 @@ export async function createOrderAction(raw: CreateOrderInput) {
     }
 
     const subtotalPaise = validatedItems.reduce((s, i) => s + i.lineTotal, 0);
-    // Shipping calculation: Standard Delivery (₹120) or Express Priority Air (₹199)
-    const standardShipping = baseShipping || 12000;
-    const shippingPaise = shippingMethod === 'express' ? 19900 : standardShipping;
+    // Authoritative shipping calculation:
+    // Live Shiprocket courier freight (by delivery pincode & total parcel weight) + ₹60 TTRC handling fee
+    const totalWeightGrams = Math.max(
+      500,
+      validatedItems.reduce(
+        (sum, item) => sum + (item.product.weight_grams || 100) * item.quantity,
+        0
+      )
+    );
+    let shippingPaise: number;
+    if (shippingMethod === 'express') {
+      shippingPaise = 19900;
+    } else {
+      const srQuote = await checkPincodeServiceability(
+        shippingAddress.pincode,
+        totalWeightGrams,
+        false,
+        false
+      );
+      shippingPaise = srQuote.freightChargePaise + TTRC_STANDARD_HANDLING_FEE_PAISE;
+    }
 
     let couponDiscountPaise = 0;
     let appliedCouponDoc: any = null;

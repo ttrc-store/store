@@ -9,6 +9,8 @@
  * - Real-time AWB tracking + webhook status normalization
  */
 
+import { DEFAULT_COURIER_FALLBACK_FREIGHT_PAISE } from './constants';
+
 const SHIPROCKET_BASE_URL = 'https://apiv2.shiprocket.in/v1/external';
 const TOKEN_TTL_MS = 9 * 24 * 60 * 60 * 1000; // Shiprocket tokens remain valid for 10 days; refresh at 9 days
 
@@ -362,8 +364,10 @@ export async function checkPincodeServiceability(
               max: Math.max(minDays, maxDays),
             },
             courierName: recommendedCourier.courier_name || 'Express Courier',
-            freightChargePaise: Math.round((Number(recommendedCourier.rate) || 59) * 100),
-            codAvailable: Boolean(recommendedCourier.cod),
+            freightChargePaise: Math.round(
+              (Number(recommendedCourier.rate) || DEFAULT_COURIER_FALLBACK_FREIGHT_PAISE / 100) * 100
+            ),
+            codAvailable: false, // TTRC Store operates strictly prepaid (no Cash on Delivery)
             surfaceOnly,
           };
         }
@@ -383,8 +387,8 @@ export async function checkPincodeServiceability(
     state: postalFallback.state,
     estimatedDays: isTN ? { min: 1, max: 3 } : { min: 3, max: 5 },
     courierName: surfaceOnly ? 'Shiprocket Surface' : 'Shiprocket Express',
-    freightChargePaise: 5900,
-    codAvailable: true,
+    freightChargePaise: DEFAULT_COURIER_FALLBACK_FREIGHT_PAISE,
+    codAvailable: false,
     surfaceOnly,
   };
 }

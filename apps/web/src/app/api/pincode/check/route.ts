@@ -1,15 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb/client';
-import { PincodeModel } from '@/lib/mongodb/models';
+import { PincodeModel, ProductModel } from '@/lib/mongodb/models';
 import {
   checkPincodeServiceability,
   isShiprocketConfigured,
 } from '@/lib/shipping/shiprocket';
+import {
+  DEFAULT_COURIER_FALLBACK_FREIGHT_PAISE,
+  TTRC_STANDARD_HANDLING_FEE_PAISE,
+} from '@/lib/shipping/constants';
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const pincode = searchParams.get('pincode')?.trim() || '';
-  const weightGrams = Number(searchParams.get('weight')) || 500;
+  const itemsParam = searchParams.get('items')?.trim() || '';
   const surfaceOnly = searchParams.get('surfaceOnly') === 'true';
 
   if (!pincode || !/^\d{6}$/.test(pincode)) {
@@ -22,10 +26,40 @@ export async function GET(req: NextRequest) {
   try {
     await connectToDatabase();
 
+    // Compute authoritative parcel weight from DB product weights if items query param is supplied
+    let weightGrams = Number(searchParams.get('weight')) || 500;
+    if (itemsParam) {
+      const pairs = itemsParam
+        .split(',')
+        .map((entry) => {
+          const [id, qtyStr] = entry.split(':');
+          return { id: id?.trim(), qty: Math.max(1, parseInt(qtyStr || '1', 10) || 1) };
+        })
+        .filter((p) => p.id && /^[0-9a-fA-F]{24}$/.test(p.id));
+
+      if (pairs.length > 0) {
+        const products = await ProductModel.find({
+          _id: { $in: pairs.map((p) => p.id) },
+        })
+          .select('weight_grams')
+          .lean();
+        const weightMap = new Map(
+          products.map((p) => [p._id.toString(), p.weight_grams || 100])
+        );
+        const summedGrams = pairs.reduce(
+          (sum, p) => sum + (weightMap.get(p.id!) || 100) * p.qty,
+          0
+        );
+        weightGrams = Math.max(500, summedGrams);
+      }
+    }
+
     // 1. Check custom database rules in MongoDB
     const dbPincode = await PincodeModel.findOne({ pincode }).lean();
 
     if (dbPincode) {
+      const freightChargePaise = DEFAULT_COURIER_FALLBACK_FREIGHT_PAISE;
+      const combinedShippingPaise = freightChargePaise + TTRC_STANDARD_HANDLING_FEE_PAISE;
       return NextResponse.json({
         pincode,
         isServiceable: dbPincode.is_serviceable,
@@ -33,6 +67,8 @@ export async function GET(req: NextRequest) {
         state: dbPincode.state,
         estimatedDays: 'Dispatch within 10 days (2–4 Days Transit)',
         courierName: surfaceOnly ? 'Surface Courier (Battery Safe)' : 'Delhivery / BlueDart',
+        freightChargePaise,
+        combinedShippingPaise,
         codAvailable: false,
       });
     }
@@ -41,6 +77,8 @@ export async function GET(req: NextRequest) {
     if (isShiprocketConfigured()) {
       const srResult = await checkPincodeServiceability(pincode, weightGrams, false, surfaceOnly);
       if (srResult.isServiceable) {
+        const combinedShippingPaise =
+          srResult.freightChargePaise + TTRC_STANDARD_HANDLING_FEE_PAISE;
         return NextResponse.json({
           pincode,
           isServiceable: true,
@@ -49,7 +87,8 @@ export async function GET(req: NextRequest) {
           estimatedDays: `Estimated ${srResult.estimatedDays.min}–${srResult.estimatedDays.max} Days Transit`,
           courierName: srResult.courierName,
           freightChargePaise: srResult.freightChargePaise,
-          codAvailable: srResult.codAvailable,
+          combinedShippingPaise,
+          codAvailable: false,
           surfaceOnly,
         });
       }
@@ -98,6 +137,9 @@ export async function GET(req: NextRequest) {
       state,
       estimatedDays,
       courierName,
+      freightChargePaise: DEFAULT_COURIER_FALLBACK_FREIGHT_PAISE,
+      combinedShippingPaise:
+        DEFAULT_COURIER_FALLBACK_FREIGHT_PAISE + TTRC_STANDARD_HANDLING_FEE_PAISE,
       codAvailable: false,
     });
   } catch (err: any) {

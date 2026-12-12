@@ -34,6 +34,11 @@ import { getSiteSettingsAction } from '@/actions/settings';
 import { getAccountOverviewAction, getAddressesAction } from '@/actions/account';
 import { launchRazorpayModal, loadRazorpayScript } from '@/lib/razorpay-client';
 import { IUserAddress } from '@/lib/mongodb/models';
+import {
+  DEFAULT_COURIER_FALLBACK_FREIGHT_PAISE,
+  TTRC_STANDARD_HANDLING_FEE_PAISE,
+} from '@/lib/shipping/constants';
+import { formatRupees } from '@/lib/utils';
 
 // Map Indian states to 2-digit GST state codes
 const STATE_CODE_MAP: Record<string, string> = {
@@ -68,6 +73,8 @@ interface PincodeCheckResult {
   state: string;
   estimatedDays: string;
   courierName: string;
+  freightChargePaise?: number;
+  combinedShippingPaise?: number;
   codAvailable: boolean;
 }
 
@@ -130,10 +137,15 @@ export default function CheckoutPage() {
   const [gstin, setGstin] = React.useState('');
   const [gstError, setGstError] = React.useState<string | null>(null);
 
-  // Step 2: Shipping method selection
-  const [shippingMethod, setShippingMethod] = React.useState<'standard' | 'express'>('standard');
+  // Step 2: Single combined prepaid shipping (Shiprocket freight + ₹60 TTRC handling fee)
+  const [shippingMethod] = React.useState<'standard'>('standard');
   const [freeShippingThresholdPaise, setFreeShippingThresholdPaise] = React.useState(99900);
   const [baseShippingPaise, setBaseShippingPaise] = React.useState(12000);
+
+  const itemsWeightQuery = React.useMemo(
+    () => items.map((i) => `${i.id}:${i.quantity}`).join(','),
+    [items]
+  );
 
   // Coupon Input State
   const [couponInput, setCouponInput] = React.useState('');
@@ -174,7 +186,8 @@ export default function CheckoutPage() {
     setPincodeError(null);
 
     try {
-      const res = await fetch(`/api/pincode/check?pincode=${encodeURIComponent(code)}`);
+      const itemsSuffix = itemsWeightQuery ? `&items=${encodeURIComponent(itemsWeightQuery)}` : '';
+      const res = await fetch(`/api/pincode/check?pincode=${encodeURIComponent(code)}${itemsSuffix}`);
       const data = await res.json();
 
       if (!res.ok || data.error) {
@@ -211,7 +224,7 @@ export default function CheckoutPage() {
     } finally {
       setPincodeChecking(false);
     }
-  }, []);
+  }, [itemsWeightQuery]);
 
   // Address selection helper
   const selectAddress = React.useCallback((addr: IUserAddress) => {
@@ -407,11 +420,16 @@ export default function CheckoutPage() {
     setCouponMessage(null);
   };
 
-  // Calculate dynamic shipping cost (standard delivery applied across all orders, no free shipping)
+  // Calculate combined single shipping fee:
+  // Live Shiprocket courier freight + ₹60 TTRC standard handling fee (prepaid online only, no COD)
   const isEligibleForFreeShipping = false;
-  const standardShippingCost = baseShippingPaise || 12000;
-  const expressShippingCost = 19900;
-  const selectedShippingPaise = shippingMethod === 'express' ? expressShippingCost : standardShippingCost;
+  const fallbackFreightPaise = baseShippingPaise
+    ? Math.min(baseShippingPaise, DEFAULT_COURIER_FALLBACK_FREIGHT_PAISE)
+    : DEFAULT_COURIER_FALLBACK_FREIGHT_PAISE;
+  const selectedShippingPaise =
+    pincodeResult?.combinedShippingPaise ??
+    ((pincodeResult?.freightChargePaise ?? fallbackFreightPaise) +
+      TTRC_STANDARD_HANDLING_FEE_PAISE);
 
   // Calculate GST added to total bill
   const isIntraState = stateName === 'Tamil Nadu';
@@ -1312,91 +1330,46 @@ export default function CheckoutPage() {
                       </button>
                     </div>
 
-                    {/* Available Shipping Methods */}
+                    {/* Single Combined Prepaid Courier Shipping */}
                     <div className="space-y-3">
-                      {/* Option 1: Standard Surface Delivery */}
-                      <label
-                        className={`flex items-start justify-between p-4 rounded-xl border cursor-pointer transition-all ${
-                          shippingMethod === 'standard'
-                            ? 'bg-purple-50/50 border-[#844AFB] ring-1 ring-[#844AFB]'
-                            : 'bg-white border-slate-200 hover:border-slate-300'
-                        }`}
-                      >
+                      <div className="flex items-start justify-between p-4 rounded-xl border bg-purple-50/50 border-[#844AFB] ring-1 ring-[#844AFB]">
                         <div className="flex items-start gap-3">
-                          <input
-                            type="radio"
-                            name="shippingMethod"
-                            checked={shippingMethod === 'standard'}
-                            onChange={() => setShippingMethod('standard')}
-                            className="mt-1 w-4 h-4 text-[#844AFB] accent-[#844AFB]"
-                          />
+                          <div className="mt-1 w-4 h-4 rounded-full bg-[#844AFB] flex items-center justify-center shrink-0">
+                            <div className="w-1.5 h-1.5 rounded-full bg-white" />
+                          </div>
                           <div>
-                            <div className="flex items-center gap-2">
-                              <p className="text-sm font-bold text-slate-900">Standard Surface Delivery</p>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <p className="text-sm font-bold text-slate-900">
+                                Courier Delivery (Prepaid Online Only)
+                              </p>
+                              <span className="text-[10px] font-bold text-[#844AFB] bg-[#EEE8FA] px-2 py-0.5 rounded-full">
+                                NO COD
+                              </span>
                             </div>
                             <p className="text-xs text-slate-500 mt-0.5">
                               {pincodeResult?.estimatedDays
                                 ? `Shiprocket Live Estimate: ${pincodeResult.estimatedDays}`
-                                : 'Estimated Delivery: Dispatch within 10 days (1–2 Days Express Transit)'}
+                                : 'Estimated Delivery: 2–4 Days Express Transit'}
                             </p>
                             <p className="text-[11px] text-slate-400 mt-1 flex items-center gap-1.5">
                               <Truck size={13} className="text-[#844AFB]" />
                               <span>
                                 {pincodeResult?.courierName
-                                  ? `Recommended Courier: ${pincodeResult.courierName}`
-                                  : 'Couriers: BlueDart Air / ST Courier / DTDC / Indian Post'}
+                                  ? `Assigned Partner: ${pincodeResult.courierName} (via Shiprocket)`
+                                  : 'Shipped via Shiprocket Partner Network'}
                               </span>
                             </p>
                           </div>
                         </div>
-                        <div className="text-right">
-                          <p className="font-heading font-extrabold text-sm text-slate-900">
-                            ₹{(standardShippingCost / 100).toFixed(0)}
+                        <div className="text-right shrink-0 pl-3">
+                          <p className="font-heading font-extrabold text-sm text-slate-900 tabular-nums">
+                            ₹{(selectedShippingPaise / 100).toFixed(2)}
                           </p>
                           <p className="text-[10px] text-slate-400 mt-0.5">
-                            Standard Dispatch
+                            Total Shipping
                           </p>
                         </div>
-                      </label>
-
-                      {/* Option 2: Express Priority Air */}
-                      <label
-                        className={`flex items-start justify-between p-4 rounded-xl border cursor-pointer transition-all ${
-                          shippingMethod === 'express'
-                            ? 'bg-purple-50/50 border-[#844AFB] ring-1 ring-[#844AFB]'
-                            : 'bg-white border-slate-200 hover:border-slate-300'
-                        }`}
-                      >
-                        <div className="flex items-start gap-3">
-                          <input
-                            type="radio"
-                            name="shippingMethod"
-                            checked={shippingMethod === 'express'}
-                            onChange={() => setShippingMethod('express')}
-                            className="mt-1 w-4 h-4 text-[#844AFB] accent-[#844AFB]"
-                          />
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <p className="text-sm font-bold text-slate-900">Express Priority Air</p>
-                              <span className="text-[10px] font-bold text-[#844AFB] bg-[#EEE8FA] px-2 py-0.5 rounded-full">
-                                FAST DISPATCH
-                              </span>
-                            </div>
-                            <p className="text-xs text-slate-500 mt-0.5">
-                              Estimated Delivery: Dispatch within 10 days (1 – 2 Business Days priority flight transit)
-                            </p>
-                            <p className="text-[11px] text-slate-400 mt-1">
-                              Guaranteed engineering bench-testing and priority courier allocation
-                            </p>
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <p className="font-heading font-extrabold text-sm text-slate-900">
-                            ₹{(expressShippingCost / 100).toFixed(0)}
-                          </p>
-                          <p className="text-[10px] text-slate-400 mt-0.5">Air Cargo</p>
-                        </div>
-                      </label>
+                      </div>
                     </div>
 
                     {/* Action Button */}
@@ -1422,10 +1395,13 @@ export default function CheckoutPage() {
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs text-slate-700 gap-2 bg-slate-50 p-4 rounded-xl border border-slate-200">
                     <div>
                       <p className="font-bold text-slate-900">
-                        {shippingMethod === 'express' ? 'Express Priority Air (1–2 Days Flight Transit)' : 'Standard Surface Delivery (1–2 Days Express Transit)'}
+                        {pincodeResult?.courierName
+                          ? `Courier Delivery — ${pincodeResult.courierName}`
+                          : 'Courier Delivery (Prepaid Online Only)'}
+                        {pincodeResult?.estimatedDays ? ` (${pincodeResult.estimatedDays})` : ''}
                       </p>
                       <p className="text-slate-500">
-                        Shipping Fee: {selectedShippingPaise === 0 ? 'FREE' : `₹${(selectedShippingPaise / 100).toFixed(2)}`}
+                        Total Shipping Fee: ₹{(selectedShippingPaise / 100).toFixed(2)} (Prepaid — No COD)
                       </p>
                     </div>
                     {step > 2 && (
@@ -1504,7 +1480,9 @@ export default function CheckoutPage() {
                             </button>
                           </div>
                           <p className="font-semibold text-slate-800">
-                            {shippingMethod === 'express' ? 'Express Priority Air (1–2 Days Flight Transit)' : 'Standard Surface Delivery (1–2 Days Express Transit)'}
+                            {pincodeResult?.courierName
+                              ? `Shiprocket Courier (${pincodeResult.courierName})`
+                              : 'Shiprocket Courier Delivery (Prepaid)'}
                           </p>
                           <p className="text-slate-500 mt-1">
                             Shipping fee: ₹{(selectedShippingPaise / 100).toFixed(2)}
@@ -1801,8 +1779,8 @@ export default function CheckoutPage() {
                   )}
 
                   <div className="flex justify-between text-slate-600">
-                    <span>Shipping ({shippingMethod === 'express' ? 'Express Air' : 'Standard Delivery'})</span>
-                    <span className="font-semibold text-slate-800">
+                    <span>Shipping Charges</span>
+                    <span className="font-semibold text-slate-800 tabular-nums">
                       ₹{(selectedShippingPaise / 100).toFixed(2)}
                     </span>
                   </div>
@@ -1829,7 +1807,9 @@ export default function CheckoutPage() {
 
                   <div className="flex justify-between items-baseline text-base font-extrabold text-[#050507] pt-3 border-t border-slate-200">
                     <span>Total Payable</span>
-                    <PriceTag pricePaise={finalPayablePaise} size="default" />
+                    <span className="font-bold text-lg sm:text-xl text-[#050507] tracking-tight tabular-nums">
+                      {formatRupees(finalPayablePaise, finalPayablePaise % 100 !== 0)}
+                    </span>
                   </div>
                 </div>
 
