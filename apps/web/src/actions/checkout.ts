@@ -257,7 +257,12 @@ export async function createOrderAction(raw: CreateOrderInput) {
         ],
       });
 
-      if (coupon && subtotalPaise >= coupon.min_order_value_paise) {
+      const withinUsageLimit =
+        !coupon?.usage_limit || (coupon.usage_count || 0) < coupon.usage_limit;
+      const matchesAssignedUser =
+        !coupon?.assigned_user_id || Boolean(user && user.id === coupon.assigned_user_id);
+
+      if (coupon && withinUsageLimit && matchesAssignedUser && subtotalPaise >= coupon.min_order_value_paise) {
         if (coupon.discount_type === 'percentage') {
           couponDiscountPaise = Math.round((subtotalPaise * coupon.discount_value) / 100);
         } else {
@@ -400,6 +405,15 @@ export async function validateCouponAction(code: string, subtotalPaise: number) 
     });
 
     if (!coupon) return { error: 'Coupon not found, expired, or inactive.' };
+    if (coupon.usage_limit && (coupon.usage_count || 0) >= coupon.usage_limit) {
+      return { error: 'This coupon has reached its redemption limit.' };
+    }
+    if (coupon.assigned_user_id) {
+      const auth = await getAuthenticatedUser();
+      if ('error' in auth || auth.user.id !== coupon.assigned_user_id) {
+        return { error: 'This reward coupon is exclusively linked to another TTRC account.' };
+      }
+    }
     if (subtotalPaise < coupon.min_order_value_paise) {
       return {
         error: `Minimum order of ₹${Math.round(coupon.min_order_value_paise / 100)} required.`,

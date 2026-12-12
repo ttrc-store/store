@@ -17,6 +17,7 @@ import {
   Ticket,
   BarChart3,
   Store,
+  Trophy,
 } from 'lucide-react';
 
 const NAV_ITEMS = [
@@ -27,6 +28,7 @@ const NAV_ITEMS = [
   { name: 'Reports & Analytics', href: '/admin/reports', icon: BarChart3 },
   { name: 'Customers', href: '/admin/customers', icon: Users },
   { name: 'Coupons', href: '/admin/coupons', icon: Ticket },
+  { name: 'Hall of Makers', href: '/admin/hall-of-makers', icon: Trophy },
   { name: 'Store Settings', href: '/admin/settings', icon: Settings },
 ];
 

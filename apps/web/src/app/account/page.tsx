@@ -19,6 +19,8 @@ const STATUS_COLORS: Record<string, string> = {
 
 import { redirect } from 'next/navigation';
 import { requireAuth } from '@/lib/auth-helpers';
+import { WinnerBanner } from '@/components/leaderboard/winner-banner';
+import { LeaderboardVisibilityCard } from '@/components/account/leaderboard-visibility-card';
 
 export default async function AccountOverviewPage() {
   const auth = await requireAuth();
@@ -36,10 +38,12 @@ export default async function AccountOverviewPage() {
     );
   }
 
-  const { totalOrders, savedAddressesCount, defaultAddress, wishlistCount, recentOrders, profile } = overview;
+  const { totalOrders, savedAddressesCount, defaultAddress, wishlistCount, recentOrders, profile, winnerBanner } = overview;
 
   return (
     <div className="space-y-8">
+      {winnerBanner && <WinnerBanner banner={winnerBanner} />}
+
       {/* Profile Greeting Header */}
       <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -50,6 +54,11 @@ export default async function AccountOverviewPage() {
             {profile.customerId && (
               <span className="font-mono text-xs px-2.5 py-0.5 rounded-md bg-purple-50 text-purple-700 font-bold border border-purple-200">
                 {profile.customerId}
+              </span>
+            )}
+            {profile.publicCustomerId && (
+              <span className="font-mono text-xs px-2.5 py-0.5 rounded-md bg-amber-50 text-amber-800 font-bold border border-amber-200" title="Public Hall of Makers ID">
+                Maker ID: {profile.publicCustomerId}
               </span>
             )}
           </div>
@@ -63,6 +72,11 @@ export default async function AccountOverviewPage() {
           </Button>
         </Link>
       </div>
+
+      <LeaderboardVisibilityCard
+        publicCustomerId={profile.publicCustomerId || 'TTRC-00000'}
+        initialShowOnLeaderboard={profile.showOnLeaderboard !== false}
+      />
 
       {/* Account Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

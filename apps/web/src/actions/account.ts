@@ -14,6 +14,8 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { createOtpChallenge, verifyOtpChallenge, normalizeEmail } from '@/lib/security/otp-service';
 import { sendEmailChangeOtp, sendSecurityNotification } from '@/lib/email/resend';
+import { ensureUserPublicCustomerId } from '@/lib/mongodb/public-customer-id';
+import { getCustomerLatestWinnerBanner } from '@/lib/leaderboard/service';
 
 const ProfileSchema = z.object({
   fullName: z.string().min(2, 'Full name is required'),
@@ -41,10 +43,12 @@ export async function getAccountOverviewAction() {
     await connectToDatabase();
     const userId = auth.user.id;
 
-    const [user, totalOrders, recentOrders] = await Promise.all([
+    const [user, totalOrders, recentOrders, publicCustomerId, winnerBanner] = await Promise.all([
       UserModel.findById(userId).lean(),
       OrderModel.countDocuments({ user_id: userId }),
       OrderModel.find({ user_id: userId }).sort({ created_at: -1 }).limit(3).lean(),
+      ensureUserPublicCustomerId(userId),
+      getCustomerLatestWinnerBanner(userId),
     ]);
 
     const addresses = ((user?.addresses as IUserAddress[]) || []);
@@ -58,7 +62,10 @@ export async function getAccountOverviewAction() {
         email: auth.user.email,
         avatarUrl: user?.avatar_url || null,
         customerId: user?.customer_id || 'TTRC-CUS-00001',
+        publicCustomerId: user?.public_customer_id || publicCustomerId || 'TTRC-00000',
+        showOnLeaderboard: user?.show_on_leaderboard !== false,
       },
+      winnerBanner,
       totalOrders,
       savedAddressesCount: addresses.length,
       defaultAddress: defaultAddr
@@ -91,7 +98,10 @@ export async function getAccountOverviewAction() {
         phone: '',
         email: auth.user.email,
         avatarUrl: null,
+        publicCustomerId: 'TTRC-00000',
+        showOnLeaderboard: true,
       },
+      winnerBanner: null,
       totalOrders: 0,
       savedAddressesCount: 0,
       defaultAddress: null,

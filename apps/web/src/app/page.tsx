@@ -26,6 +26,7 @@ import { HomeTabs } from '@/components/home/home-tabs';
 import { HeroBannerSlider } from '@/components/home/hero-banner-slider';
 import { getActiveHeroBannersAction } from '@/actions/banners';
 import { NewsletterForm } from '@/components/home/newsletter-form';
+import { TopMakersStrip } from '@/components/home/top-makers-strip';
 import {
   getStoreCategories,
   getStoreProducts,
@@ -766,6 +767,11 @@ export default function HomePage() {
 
       {/* 8. Vision & Mission Section */}
       <VisionMissionSection />
+
+      {/* 8.5 Top Makers Leaderboard Strip (auto-hides if empty or disabled) */}
+      <Suspense fallback={null}>
+        <TopMakersStrip />
+      </Suspense>
 
       {/* 9. B2B / Bulk CTA */}
       <B2BSection />

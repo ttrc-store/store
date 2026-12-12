@@ -980,3 +980,110 @@ ${MANDATORY_TEXT_FOOTER}`;
     text,
   };
 }
+
+export interface LeaderboardWinnerEmailPayload {
+  toEmail: string;
+  customerName: string;
+  publicCustomerId: string;
+  periodLabel: string; // e.g. "December 2026"
+  rank: 1 | 2 | 3;
+  totalPurchasePaise: number;
+  prizeType: 'coupon' | 'gift' | 'voucher';
+  discountMode: 'fixed' | 'percentage';
+  prizeValue: number;
+  prizeDescription: string;
+  couponCode?: string | null;
+}
+
+export function renderLeaderboardWinnerEmail(
+  payload: LeaderboardWinnerEmailPayload
+): EmailRenderResult {
+  const rankBadge = payload.rank === 1 ? '#1 Gold Maker' : payload.rank === 2 ? '#2 Silver Maker' : '#3 Bronze Maker';
+  const totalFormatted = `₹${(payload.totalPurchasePaise / 100).toLocaleString('en-IN', {
+    maximumFractionDigits: 2,
+  })}`;
+  const valueFormatted =
+    payload.discountMode === 'percentage'
+      ? `${payload.prizeValue}% OFF`
+      : payload.prizeValue > 0
+      ? `₹${(payload.prizeValue / 100).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
+      : 'Exclusive Maker Reward';
+  const hallUrl = `${STORE_URL}/hall-of-makers`;
+  const accountUrl = `${STORE_URL}/account`;
+  const subject = `Congratulations! You Ranked #${payload.rank} in TTRC Hall of Makers (${payload.periodLabel})`;
+
+  const htmlContent = `
+    <div style="margin-bottom: 20px;">
+      <span style="display: inline-block; background-color: #EEE8FA; color: #6721F2; font-family: 'Space Grotesk', sans-serif; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 6px; text-transform: uppercase; letter-spacing: 0.5px;">
+        Maker of the Month &bull; ${escapeHtml(rankBadge)}
+      </span>
+      <h1 style="font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 22px; font-weight: 800; color: #1E0D45; margin: 12px 0 8px 0;">
+        Congratulations, ${escapeHtml(payload.customerName)}!
+      </h1>
+      <p style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 14px; color: #6D6A6A; line-height: 1.6; margin: 0;">
+        You finished at <strong>Rank #${payload.rank}</strong> on the <strong>TTRC Hall of Makers</strong> leaderboard for <strong>${escapeHtml(payload.periodLabel)}</strong> under your anonymous Maker ID <strong>${escapeHtml(payload.publicCustomerId)}</strong>.
+      </p>
+    </div>
+
+    <div style="background-color: #EEE8FA; border-radius: 12px; padding: 18px 20px; margin: 0 0 20px 0;">
+      <table width="100%" border="0" cellspacing="0" cellpadding="0">
+        <tr>
+          <td style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; color: #6D6A6A; padding-bottom: 6px;">Period Qualifying Total:</td>
+          <td align="right" style="font-family: 'Space Grotesk', monospace; font-size: 13px; color: #1E0D45; font-weight: 700; padding-bottom: 6px;">${totalFormatted}</td>
+        </tr>
+        <tr>
+          <td style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; color: #6D6A6A; padding-bottom: 6px;">Your Reward (${escapeHtml(payload.prizeType.toUpperCase())}):</td>
+          <td align="right" style="font-family: 'Space Grotesk', sans-serif; font-size: 14px; color: #844AFB; font-weight: 800; padding-bottom: 6px;">${escapeHtml(valueFormatted)}</td>
+        </tr>
+        <tr>
+          <td colspan="2" style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; color: #1E0D45; padding-top: 6px; border-top: 1px solid #D8CCF8;">
+            ${escapeHtml(payload.prizeDescription)}
+          </td>
+        </tr>
+      </table>
+    </div>
+
+    ${
+      payload.couponCode
+        ? `
+      <div style="background-color: #14141A; color: #FFFFFF; border-radius: 12px; padding: 18px 20px; text-align: center; margin: 0 0 20px 0;">
+        <p style="font-family: 'Space Grotesk', sans-serif; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: #AF87F8; margin: 0 0 6px 0;">Single-Use Reward Code (Valid 30 Days)</p>
+        <div style="font-family: monospace; font-size: 22px; font-weight: 800; letter-spacing: 2px; color: #FFFFFF;">${escapeHtml(payload.couponCode)}</div>
+        <p style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 12px; color: #CBD5E1; margin: 8px 0 0 0;">Apply this code at checkout while signed in to your TTRC account.</p>
+      </div>
+    `
+        : `
+      <div style="background-color: #FDFDFD; border: 1px solid #E2E8F0; border-radius: 10px; padding: 14px 16px; margin: 0 0 20px 0;">
+        <p style="margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; color: #1E293B;">
+          Our fulfillment team has recorded your physical gift reward and will notify you as soon as it is dispatched to your saved shipping address.
+        </p>
+      </div>
+    `
+    }
+
+    <div style="text-align: center; margin: 24px 0 8px 0;">
+      <a href="${hallUrl}" target="_blank" style="display: inline-block; background-color: #844AFB; color: #FFFFFF; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 14px; padding: 12px 26px; border-radius: 10px; text-decoration: none;">
+        View Hall of Makers &rarr;
+      </a>
+    </div>
+  `;
+
+  const text = `Congratulations! You ranked #${payload.rank} in TTRC Hall of Makers (${payload.periodLabel})
+
+Maker ID: ${payload.publicCustomerId}
+Qualifying Total: ${totalFormatted}
+Reward: ${valueFormatted} — ${payload.prizeDescription}
+${payload.couponCode ? `Your single-use coupon code (valid 30 days): ${payload.couponCode}` : 'Gift status: Pending dispatch by Tamizh Tech team.'}
+
+View leaderboard: ${hallUrl}
+Your account: ${accountUrl}
+
+—
+${MANDATORY_TEXT_FOOTER}`;
+
+  return {
+    subject,
+    html: baseLayout('TTRC Hall of Makers — Winner Reward', htmlContent),
+    text,
+  };
+}

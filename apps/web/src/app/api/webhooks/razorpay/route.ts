@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { connectToDatabase } from '@/lib/mongodb/client';
-import { OrderModel, ProductModel, AuditLogModel, CheckoutSessionModel, CouponModel } from '@/lib/mongodb/models';
+import { OrderModel, ProductModel, AuditLogModel, CheckoutSessionModel, CouponModel, LeaderboardWinnerModel } from '@/lib/mongodb/models';
 import { getNextSequenceId, generateBillNumber } from '@/lib/id-generator';
 import { sendOrderConfirmation, sendPaymentConfirmation } from '@/lib/email/resend';
 import { syncOrderToShiprocket } from '@/lib/shipping/sync-order';
+import { invalidateLeaderboardCache } from '@/lib/leaderboard/service';
 
 /**
  * Razorpay Webhook Handler.
@@ -158,9 +159,14 @@ export async function POST(request: Request) {
                 });
               }
               if (session.coupon_code) {
+                const cleanCoupon = session.coupon_code.toUpperCase().trim();
                 await CouponModel.findOneAndUpdate(
-                  { code: session.coupon_code.toUpperCase().trim() },
+                  { code: cleanCoupon },
                   { $inc: { usage_count: 1 } }
+                );
+                await LeaderboardWinnerModel.updateOne(
+                  { coupon_code: cleanCoupon, status: 'issued' },
+                  { $set: { status: 'claimed' } }
                 );
               }
               const newOrderNumber = await getNextSequenceId('ORD');
@@ -242,6 +248,7 @@ export async function POST(request: Request) {
                   console.warn('[Razorpay Webhook] Email dispatch failed:', emailErr);
                 }
               }
+              invalidateLeaderboardCache();
             } else {
               console.warn(`[Razorpay Webhook] No matching order or session found for ${rpOrderId}`);
             }

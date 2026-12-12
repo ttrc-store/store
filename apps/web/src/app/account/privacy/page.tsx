@@ -4,12 +4,29 @@ import * as React from 'react';
 import { ShieldCheck, Download, Trash2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getPersonalDataExportAction, requestAccountDeletionAction } from '@/actions/account';
+import { getMyHallOfMakersStatusAction } from '@/actions/leaderboard';
+import { LeaderboardVisibilityCard } from '@/components/account/leaderboard-visibility-card';
 
 export default function AccountPrivacyPage() {
   const [downloading, setDownloading] = React.useState(false);
   const [requestingDeletion, setRequestingDeletion] = React.useState(false);
   const [deletionMessage, setDeletionMessage] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const [lbStatus, setLbStatus] = React.useState<{
+    public_customer_id: string;
+    show_on_leaderboard: boolean;
+  } | null>(null);
+
+  React.useEffect(() => {
+    getMyHallOfMakersStatusAction().then((res) => {
+      if (res && !('error' in res) && res.public_customer_id) {
+        setLbStatus({
+          public_customer_id: res.public_customer_id,
+          show_on_leaderboard: res.show_on_leaderboard,
+        });
+      }
+    });
+  }, []);
 
   const handleExportData = async () => {
     setDownloading(true);
@@ -68,6 +85,13 @@ export default function AccountPrivacyPage() {
       )}
 
       {/* Export Data Box */}
+      {lbStatus && (
+        <LeaderboardVisibilityCard
+          publicCustomerId={lbStatus.public_customer_id}
+          initialShowOnLeaderboard={lbStatus.show_on_leaderboard}
+        />
+      )}
+
       <div className="p-6 rounded-2xl bg-white border border-slate-200 space-y-4 shadow-sm">
         <div className="flex items-center gap-3">
           <div className="p-2.5 rounded-xl bg-purple-50 text-[#844AFB] border border-purple-200">
