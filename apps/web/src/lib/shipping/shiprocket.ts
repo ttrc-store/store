@@ -238,7 +238,7 @@ function resolveIndianPostalRegion(pincode: string): { city: string; state: stri
   if (prefixNum >= 20 && prefixNum <= 28) {
     return { state: 'Uttar Pradesh', city: 'Uttar Pradesh' };
   }
-  return { state: 'Tamil Nadu', city: 'India' };
+  return { state: 'Tamil Nadu', city: 'Regional Hub' };
 }
 
 /**

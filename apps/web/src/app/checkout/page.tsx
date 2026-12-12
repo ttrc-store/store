@@ -111,6 +111,8 @@ export default function CheckoutPage() {
   const [pincodeChecking, setPincodeChecking] = React.useState(false);
   const [pincodeResult, setPincodeResult] = React.useState<PincodeCheckResult | null>(null);
   const [pincodeError, setPincodeError] = React.useState<string | null>(null);
+  const lastAutoCityRef = React.useRef<string>('');
+  const healedPincodeRef = React.useRef<string>('');
 
   // Billing address toggle
   const [billingSameAsShipping, setBillingSameAsShipping] = React.useState(true);
@@ -184,7 +186,15 @@ export default function CheckoutPage() {
         if (data.city && !invalidLabels.has(String(data.city).trim().toLowerCase())) {
           setCity((prev) => {
             const cleanedPrev = prev.trim().toLowerCase();
-            return !cleanedPrev || invalidLabels.has(cleanedPrev) ? data.city : prev;
+            const shouldReplace =
+              !cleanedPrev ||
+              invalidLabels.has(cleanedPrev) ||
+              (lastAutoCityRef.current && prev.trim() === lastAutoCityRef.current);
+            if (shouldReplace) {
+              lastAutoCityRef.current = data.city;
+              return data.city;
+            }
+            return prev;
           });
         }
         if (
@@ -280,6 +290,16 @@ export default function CheckoutPage() {
       mounted = false;
     };
   }, [selectAddress]);
+
+  // Auto-heal stale "India"/"NA" city or missing serviceability when 6-digit PIN is present
+  React.useEffect(() => {
+    const cleanedCity = city.trim().toLowerCase();
+    const needsHeal = !pincodeResult || cleanedCity === 'india' || cleanedCity === 'na';
+    if (/^\d{6}$/.test(pincode) && needsHeal && healedPincodeRef.current !== pincode) {
+      healedPincodeRef.current = pincode;
+      verifyPincode(pincode);
+    }
+  }, [pincode, city, pincodeResult, verifyPincode]);
 
   // Preload Razorpay Checkout Script when reaching Payment step
   React.useEffect(() => {
@@ -1315,11 +1335,17 @@ export default function CheckoutPage() {
                               <p className="text-sm font-bold text-slate-900">Standard Surface Delivery</p>
                             </div>
                             <p className="text-xs text-slate-500 mt-0.5">
-                              Estimated Delivery: Dispatch within 10 days (1–2 Days Express Transit)
+                              {pincodeResult?.estimatedDays
+                                ? `Shiprocket Live Estimate: ${pincodeResult.estimatedDays}`
+                                : 'Estimated Delivery: Dispatch within 10 days (1–2 Days Express Transit)'}
                             </p>
                             <p className="text-[11px] text-slate-400 mt-1 flex items-center gap-1.5">
                               <Truck size={13} className="text-[#844AFB]" />
-                              <span>Couriers: BlueDart Air / ST Courier / DTDC / Indian Post</span>
+                              <span>
+                                {pincodeResult?.courierName
+                                  ? `Recommended Courier: ${pincodeResult.courierName}`
+                                  : 'Couriers: BlueDart Air / ST Courier / DTDC / Indian Post'}
+                              </span>
                             </p>
                           </div>
                         </div>
