@@ -62,7 +62,8 @@ export async function getAccountOverviewAction() {
         email: auth.user.email,
         avatarUrl: user?.avatar_url || null,
         customerId: user?.customer_id || 'TTRC-CUS-00001',
-        publicCustomerId: user?.public_customer_id || publicCustomerId || 'TTRC-00000',
+        publicCustomerId:
+          user?.customer_id || user?.public_customer_id || publicCustomerId || 'TTRC-CUS-00001',
         showOnLeaderboard: user?.show_on_leaderboard !== false,
       },
       winnerBanner,

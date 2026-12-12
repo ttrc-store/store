@@ -666,7 +666,7 @@ export function HallOfMakersClient({
               <span>Privacy &amp; Opt-Out</span>
             </p>
             <p className="text-slate-600 leading-relaxed">
-              Only your anonymous Maker ID (TTRC-XXXXX) and city appear publicly—never your name, email, or phone. Toggle visibility anytime in{' '}
+              Only your Customer ID (TTRC-CUS-XXXXX) and city appear publicly—never your name, email, or phone. Toggle visibility anytime in{' '}
               <Link href="/account" className="text-[#844AFB] font-bold underline">
                 Account Settings
               </Link>

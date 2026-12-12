@@ -423,5 +423,42 @@ describe('Hall of Makers Leaderboard System', () => {
       ])
     );
   });
+
+  it('prefers original customer_id (TTRC-CUS-XXXXX) over random public_customer_id alias', async () => {
+    const { getHallOfMakersLeaderboard } = await import('@/lib/leaderboard/service');
+    mockAggregate.mockResolvedValueOnce([
+      {
+        _id: 'u_cust7',
+        total_purchase_value: 569800,
+        reached_at: new Date('2026-12-06T12:52:26Z'),
+        last_order_city: 'Chennai Metro',
+      },
+    ]);
+    mockUserFind.mockReturnValueOnce({
+      select: vi.fn().mockReturnValue({
+        lean: vi.fn().mockResolvedValue([
+          {
+            _id: 'u_cust7',
+            customer_id: 'TTRC-CUS-00007',
+            public_customer_id: 'TTRC-86986',
+            show_on_leaderboard: true,
+            role: 'customer',
+            addresses: [{ city: 'Chennai Metro', isDefault: true }],
+          },
+        ]),
+      }),
+    });
+
+    const bounds = getPeriodBoundsForMonth(2026, 12);
+    const rows = await getHallOfMakersLeaderboard(bounds.periodStart, bounds.periodEnd, 10);
+    expect(rows).toEqual([
+      {
+        rank: 1,
+        public_customer_id: 'TTRC-CUS-00007',
+        city: 'Chennai Metro',
+        total_purchase_value: 569800,
+      },
+    ]);
+  });
 });
 

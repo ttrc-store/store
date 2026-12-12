@@ -56,7 +56,7 @@ export default async function AccountOverviewPage() {
                 {profile.customerId}
               </span>
             )}
-            {profile.publicCustomerId && (
+            {profile.publicCustomerId && profile.publicCustomerId !== profile.customerId && (
               <span className="font-mono text-xs px-2.5 py-0.5 rounded-md bg-amber-50 text-amber-800 font-bold border border-amber-200" title="Public Hall of Makers ID">
                 Maker ID: {profile.publicCustomerId}
               </span>

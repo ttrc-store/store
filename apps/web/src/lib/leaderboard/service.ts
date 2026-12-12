@@ -250,7 +250,10 @@ export async function getHallOfMakersLeaderboard(
     if (userDoc.show_on_leaderboard === false) continue;
 
     const publicId =
-      userDoc.public_customer_id || (await ensureUserPublicCustomerId(uid)) || 'TTRC-00000';
+      userDoc.customer_id ||
+      userDoc.public_customer_id ||
+      (await ensureUserPublicCustomerId(uid)) ||
+      'TTRC-CUS-00000';
     const city = resolveUserCity(userDoc.addresses as IUserAddress[] | undefined, row.last_order_city);
 
     const rank = results.length + 1;
@@ -290,12 +293,15 @@ export async function getCustomerRankSummary(
 ): Promise<CustomerRankSummary | null> {
   await connectToDatabase();
   const user = await UserModel.findById(userId)
-    .select('public_customer_id show_on_leaderboard')
+    .select('customer_id public_customer_id show_on_leaderboard')
     .lean();
   if (!user) return null;
 
   const publicId =
-    user.public_customer_id || (await ensureUserPublicCustomerId(userId)) || 'TTRC-00000';
+    user.customer_id ||
+    user.public_customer_id ||
+    (await ensureUserPublicCustomerId(userId)) ||
+    'TTRC-CUS-00000';
   const showOnLeaderboard = user.show_on_leaderboard !== false;
 
   // Compute full ranked board for accurate personal rank and gap calculation

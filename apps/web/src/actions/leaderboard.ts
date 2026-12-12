@@ -83,11 +83,14 @@ export async function getMyHallOfMakersStatusAction() {
 
   try {
     await connectToDatabase();
-    const publicId =
-      (await ensureUserPublicCustomerId(auth.user.id)) || 'TTRC-00000';
     const user = await UserModel.findById(auth.user.id)
-      .select('show_on_leaderboard')
+      .select('customer_id public_customer_id show_on_leaderboard')
       .lean();
+    const publicId =
+      user?.customer_id ||
+      user?.public_customer_id ||
+      (await ensureUserPublicCustomerId(auth.user.id)) ||
+      'TTRC-CUS-00000';
     const banner = await getCustomerLatestWinnerBanner(auth.user.id);
 
     return {
@@ -125,7 +128,7 @@ export async function getAdminHallOfMakersOverviewAction(periodKey?: string) {
     const winnerUsers =
       winnerUserIds.length > 0
         ? await UserModel.find({ _id: { $in: winnerUserIds } })
-            .select('full_name email phone')
+            .select('customer_id full_name email phone')
             .lean()
         : [];
     const winnerUserMap = new Map(winnerUsers.map((u) => [u._id.toString(), u]));
@@ -138,7 +141,7 @@ export async function getAdminHallOfMakersOverviewAction(periodKey?: string) {
         periodKey: b.periodKey,
         periodLabel: b.label,
         rank: w.rank,
-        public_customer_id: w.public_customer_id,
+        public_customer_id: u?.customer_id || w.public_customer_id,
         full_name: u?.full_name || 'Customer',
         email: u?.email || '',
         phone: u?.phone || '',
