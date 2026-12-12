@@ -108,8 +108,9 @@ export interface PublicHallOfMakersPayload {
   cachedAt: string;
 }
 
-// 5-minute in-memory TTL cache for public leaderboard reads
-const LEADERBOARD_CACHE_TTL_MS = 5 * 60 * 1000;
+// 5-minute in-memory TTL cache for public leaderboard reads in production (always fresh in local dev)
+const LEADERBOARD_CACHE_TTL_MS =
+  process.env.NODE_ENV === 'production' ? 5 * 60 * 1000 : 0;
 const publicCache = new Map<string, { expiresAt: number; payload: PublicHallOfMakersPayload }>();
 
 export function invalidateLeaderboardCache(): void {

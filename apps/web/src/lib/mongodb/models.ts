@@ -619,7 +619,10 @@ const AuditLogSchema = new Schema<IAuditLog>(
 AuditLogSchema.index({ entity: 1, entity_id: 1 });
 AuditLogSchema.index({ created_at: -1 });
 
-// Export Models with cache check for hot-reloading
+// Export Models with cache check for hot-reloading (auto-refresh if schema updated during HMR)
+if (mongoose.models.User && !mongoose.models.User.schema.path('public_customer_id')) {
+  mongoose.deleteModel('User');
+}
 export const UserModel: Model<IUser> =
   mongoose.models.User || mongoose.model<IUser>('User', UserSchema);
 
@@ -633,6 +636,9 @@ export const ProductCompatibilityModel: Model<IProductCompatibility> =
   mongoose.models.ProductCompatibility ||
   mongoose.model<IProductCompatibility>('ProductCompatibility', ProductCompatibilitySchema);
 
+if (mongoose.models.Order && !mongoose.models.Order.schema.path('leaderboard_eligible')) {
+  mongoose.deleteModel('Order');
+}
 export const OrderModel: Model<IOrder> =
   mongoose.models.Order || mongoose.model<IOrder>('Order', OrderSchema);
 
