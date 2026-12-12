@@ -180,8 +180,20 @@ export default function CheckoutPage() {
         setPincodeResult(null);
       } else {
         setPincodeResult(data);
-        if (data.city) setCity((prev) => prev || data.city);
-        if (data.state) setStateName(data.state);
+        const invalidLabels = new Set(['india', 'na', 'n/a', 'unknown', '']);
+        if (data.city && !invalidLabels.has(String(data.city).trim().toLowerCase())) {
+          setCity((prev) => {
+            const cleanedPrev = prev.trim().toLowerCase();
+            return !cleanedPrev || invalidLabels.has(cleanedPrev) ? data.city : prev;
+          });
+        }
+        if (
+          data.state &&
+          !invalidLabels.has(String(data.state).trim().toLowerCase()) &&
+          Object.prototype.hasOwnProperty.call(STATE_CODE_MAP, data.state)
+        ) {
+          setStateName(data.state);
+        }
         setPincodeError(null);
       }
     } catch {

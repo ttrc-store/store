@@ -195,6 +195,52 @@ async function shiprocketRequest(
   return response;
 }
 
+function isValidGeoLabel(val?: string | null): val is string {
+  if (!val) return false;
+  const trimmed = val.trim();
+  if (!trimmed) return false;
+  const lower = trimmed.toLowerCase();
+  return lower !== 'na' && lower !== 'n/a' && lower !== 'india' && lower !== 'unknown';
+}
+
+function resolveIndianPostalRegion(pincode: string): { city: string; state: string } {
+  const prefixNum = parseInt(pincode.substring(0, 2), 10);
+  if (prefixNum >= 60 && prefixNum <= 64) {
+    return {
+      state: 'Tamil Nadu',
+      city: prefixNum === 64 ? 'Coimbatore' : prefixNum === 60 ? 'Chennai' : 'Tamil Nadu',
+    };
+  }
+  if (prefixNum >= 56 && prefixNum <= 59) {
+    return { state: 'Karnataka', city: prefixNum === 56 ? 'Bengaluru' : 'Karnataka' };
+  }
+  if (prefixNum >= 67 && prefixNum <= 69) {
+    return { state: 'Kerala', city: 'Kerala' };
+  }
+  if (prefixNum >= 50 && prefixNum <= 53) {
+    return {
+      state: prefixNum <= 50 ? 'Telangana' : 'Andhra Pradesh',
+      city: prefixNum === 50 ? 'Hyderabad' : 'Andhra Pradesh',
+    };
+  }
+  if (prefixNum >= 40 && prefixNum <= 44) {
+    return { state: 'Maharashtra', city: prefixNum === 40 ? 'Mumbai' : 'Maharashtra' };
+  }
+  if (prefixNum >= 11 && prefixNum <= 13) {
+    return { state: prefixNum === 11 ? 'Delhi' : 'Haryana', city: 'Delhi NCR' };
+  }
+  if (prefixNum >= 36 && prefixNum <= 39) {
+    return { state: 'Gujarat', city: 'Gujarat' };
+  }
+  if (prefixNum >= 70 && prefixNum <= 74) {
+    return { state: 'West Bengal', city: prefixNum === 70 ? 'Kolkata' : 'West Bengal' };
+  }
+  if (prefixNum >= 20 && prefixNum <= 28) {
+    return { state: 'Uttar Pradesh', city: 'Uttar Pradesh' };
+  }
+  return { state: 'Tamil Nadu', city: 'India' };
+}
+
 /**
  * Check pincode serviceability and shipping rate via Shiprocket API or fallback.
  */
@@ -220,13 +266,34 @@ export async function checkPincodeServiceability(
     };
   }
 
+  const postalFallback = resolveIndianPostalRegion(cleanedPincode);
+
   if (isShiprocketConfigured()) {
     try {
       const pickupPostcode = getPickupPincode();
       const weightKg = Math.max(0.5, weightGrams / 1000);
-      const response = await shiprocketRequest(
-        `/courier/serviceability/?pickup_postcode=${encodeURIComponent(pickupPostcode)}&delivery_postcode=${encodeURIComponent(cleanedPincode)}&weight=${weightKg}&cod=${isCod ? 1 : 0}`
-      );
+      const [response, postcodeRes] = await Promise.all([
+        shiprocketRequest(
+          `/courier/serviceability/?pickup_postcode=${encodeURIComponent(pickupPostcode)}&delivery_postcode=${encodeURIComponent(cleanedPincode)}&weight=${weightKg}&cod=${isCod ? 1 : 0}`
+        ),
+        shiprocketRequest(`/open/postcode/details?postcode=${encodeURIComponent(cleanedPincode)}`).catch(
+          () => null
+        ),
+      ]);
+
+      let resolvedCity: string | undefined;
+      let resolvedState: string | undefined;
+      if (postcodeRes && postcodeRes.ok) {
+        const pcData = (await postcodeRes.json().catch(() => null)) as {
+          postcode_details?: { city?: string; state?: string };
+        } | null;
+        if (isValidGeoLabel(pcData?.postcode_details?.city)) {
+          resolvedCity = pcData!.postcode_details!.city!.trim();
+        }
+        if (isValidGeoLabel(pcData?.postcode_details?.state)) {
+          resolvedState = pcData!.postcode_details!.state!.trim();
+        }
+      }
 
       if (response && response.ok) {
         const data = (await response.json()) as {
@@ -235,6 +302,9 @@ export async function checkPincodeServiceability(
             state?: string;
             available_courier_companies?: Array<{
               courier_name?: string;
+              city?: string;
+              state?: string;
+              estimated_delivery_days?: number | string;
               etd_min?: number | string;
               etd_max?: number | string;
               rate?: number;
@@ -258,14 +328,38 @@ export async function checkPincodeServiceability(
         const recommendedCourier = filteredCompanies[0] || companies[0];
 
         if (recommendedCourier) {
+          const finalCity =
+            resolvedCity ||
+            (isValidGeoLabel(recommendedCourier.city) ? recommendedCourier.city!.trim() : undefined) ||
+            (isValidGeoLabel(data.data?.city) ? data.data!.city!.trim() : undefined) ||
+            postalFallback.city;
+
+          const finalState =
+            resolvedState ||
+            (isValidGeoLabel(recommendedCourier.state) ? recommendedCourier.state!.trim() : undefined) ||
+            (isValidGeoLabel(data.data?.state) ? data.data!.state!.trim() : undefined) ||
+            postalFallback.state;
+
+          const estDaysNum = Number(recommendedCourier.estimated_delivery_days);
+          const minDays =
+            Number(recommendedCourier.etd_min) ||
+            (Number.isFinite(estDaysNum) && estDaysNum > 0 ? estDaysNum : surfaceOnly ? 3 : 2);
+          const maxDays =
+            Number(recommendedCourier.etd_max) ||
+            (Number.isFinite(estDaysNum) && estDaysNum > 0
+              ? estDaysNum + 1
+              : surfaceOnly
+              ? 6
+              : 4);
+
           return {
             isServiceable: true,
             pincode: cleanedPincode,
-            city: data.data?.city || 'India',
-            state: data.data?.state || 'India',
+            city: finalCity,
+            state: finalState,
             estimatedDays: {
-              min: Number(recommendedCourier.etd_min) || (surfaceOnly ? 3 : 2),
-              max: Number(recommendedCourier.etd_max) || (surfaceOnly ? 6 : 4),
+              min: minDays,
+              max: Math.max(minDays, maxDays),
             },
             courierName: recommendedCourier.courier_name || 'Express Courier',
             freightChargePaise: Math.round((Number(recommendedCourier.rate) || 59) * 100),
@@ -281,14 +375,12 @@ export async function checkPincodeServiceability(
 
   // Fallback Serviceability Engine (Tamil Nadu / Pan-India)
   const isTN = cleanedPincode.startsWith('6');
-  const city = isTN ? (cleanedPincode.startsWith('641') ? 'Coimbatore' : 'Chennai') : 'Bengaluru';
-  const state = isTN ? 'Tamil Nadu' : 'Karnataka';
 
   return {
     isServiceable: true,
     pincode: cleanedPincode,
-    city,
-    state,
+    city: postalFallback.city,
+    state: postalFallback.state,
     estimatedDays: isTN ? { min: 1, max: 3 } : { min: 3, max: 5 },
     courierName: surfaceOnly ? 'Shiprocket Surface' : 'Shiprocket Express',
     freightChargePaise: 5900,
