@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { Search, ShoppingBag, User, Menu, ChevronDown, Truck, ShieldCheck, Heart, GitCompare, Phone, LogOut, Package, MapPin, Star, Shield, Sparkles, Box } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -51,6 +51,7 @@ interface HeaderProps {
 
 export default function Header({ user: initialUser, categories }: HeaderProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const [user, setUser] = React.useState<AuthenticatedUser | null | undefined>(initialUser);
   const [isMegaMenuOpen, setIsMegaMenuOpen] = React.useState(false);
   const [isAccountMenuOpen, setIsAccountMenuOpen] = React.useState(false);
@@ -71,7 +72,19 @@ export default function Header({ user: initialUser, categories }: HeaderProps) {
     return () => {
       isMounted = false;
     };
-  }, [initialUser]);
+  }, [initialUser, pathname]);
+
+  // Ensure dropdown reflects latest session if user signs in/out without unmounting Header
+  React.useEffect(() => {
+    if (initialUser !== undefined || !isAccountMenuOpen) return;
+    let isMounted = true;
+    getCurrentUserAction().then((u) => {
+      if (isMounted) setUser(u);
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, [isAccountMenuOpen, initialUser]);
 
   const { items, openDrawer } = useCartStore();
   const totalCartQty = items.reduce((acc, i) => acc + i.quantity, 0);
@@ -373,10 +386,16 @@ export default function Header({ user: initialUser, categories }: HeaderProps) {
                       </Link>
 
                       <div className="pt-1 mt-1 border-t border-slate-100">
-                        <form action={signOutAction}>
+                        <form
+                          action={signOutAction}
+                          onSubmit={() => {
+                            setUser(null);
+                            setIsAccountMenuOpen(false);
+                          }}
+                        >
                           <button
                             type="submit"
-                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-red-600 hover:bg-red-50 transition-colors font-medium text-left"
+                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-red-600 hover:bg-red-50 transition-colors font-medium text-left cursor-pointer"
                           >
                             <LogOut size={15} /> Sign Out
                           </button>
@@ -409,7 +428,7 @@ export default function Header({ user: initialUser, categories }: HeaderProps) {
 
                       <div className="pt-2 border-t border-slate-100">
                         <Link
-                          href="/login?redirect=/account/orders"
+                          href="/track-order"
                           className="text-[11px] text-slate-500 hover:text-[#844AFB] flex items-center justify-center gap-1.5 font-medium transition-colors"
                         >
                           <Package size={13} />
