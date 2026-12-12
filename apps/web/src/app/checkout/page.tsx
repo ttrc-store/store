@@ -920,6 +920,34 @@ export default function CheckoutPage() {
 
                 {step === 1 ? (
                   <div className="space-y-6 text-xs">
+                    {/* Guest Checkout Sign-In Callout for Account Tracking & Hall of Makers */}
+                    {!isAuthenticated && (
+                      <div className="p-4 rounded-xl bg-[#EEE8FA] border border-[#AF87F8]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-start gap-2.5">
+                          <Sparkles size={16} className="text-[#844AFB] shrink-0 mt-0.5" />
+                          <div>
+                            <p className="font-bold text-[#1E0D45]">
+                              Checking out as Guest
+                            </p>
+                            <p className="text-[11px] text-slate-700 mt-0.5 leading-relaxed">
+                              Sign in or create a customer account before paying to save this order in your account history and qualify for{' '}
+                              <Link href="/hall-of-makers" className="font-bold text-[#844AFB] underline">
+                                Hall of Makers
+                              </Link>{' '}
+                              monthly rewards. Guest checkouts do not qualify.
+                            </p>
+                          </div>
+                        </div>
+                        <Link
+                          href="/login?redirectTo=/checkout"
+                          className="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#844AFB] hover:bg-[#6721F2] text-white font-bold text-xs shadow-xs transition-colors"
+                        >
+                          <LogIn size={13} />
+                          <span>Sign In / Create Account</span>
+                        </Link>
+                      </div>
+                    )}
+
                     {/* Saved Addresses for Authenticated Users */}
                     {isAuthenticated && savedAddresses.length > 0 && (
                       <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">

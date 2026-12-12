@@ -406,5 +406,22 @@ describe('Hall of Makers Leaderboard System', () => {
     const exhausted = await validateCouponAction('MAKERS202612R1XXXX', 100000);
     expect(exhausted.error).toContain('redemption limit');
   });
+
+  it('filters out orders with leaderboard_eligible: false when computing rankings', async () => {
+    const { getHallOfMakersLeaderboard } = await import('@/lib/leaderboard/service');
+    mockAggregate.mockResolvedValueOnce([]);
+    const bounds = getPeriodBoundsForMonth(2026, 12);
+    await getHallOfMakersLeaderboard(bounds.periodStart, bounds.periodEnd, 10);
+
+    expect(mockAggregate).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({
+          $match: expect.objectContaining({
+            leaderboard_eligible: { $ne: false },
+          }),
+        }),
+      ])
+    );
+  });
 });
 

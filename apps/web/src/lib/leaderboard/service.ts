@@ -188,6 +188,7 @@ export async function getHallOfMakersLeaderboard(
         created_at: { $gte: periodStart, $lte: periodEnd },
         payment_status: 'paid',
         status: { $in: ['processing', 'shipped', 'delivered', 'return_requested'] },
+        leaderboard_eligible: { $ne: false },
       },
     },
     {
@@ -326,6 +327,7 @@ export async function getCustomerRankSummary(
         created_at: { $gte: periodStart, $lte: periodEnd },
         payment_status: 'paid',
         status: { $in: ['processing', 'shipped', 'delivered', 'return_requested'] },
+        leaderboard_eligible: { $ne: false },
       },
     },
     {

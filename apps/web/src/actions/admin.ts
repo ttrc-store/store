@@ -11,6 +11,7 @@ import { invalidateCatalogCache } from '@/lib/mongodb/catalog';
 import { notifySubscribersOnRestock } from '@/actions/stock-subscriptions';
 import { sendOrderStatusUpdate } from '@/lib/email/resend';
 import { syncOrderToShiprocket } from '@/lib/shipping/sync-order';
+import { invalidateLeaderboardCache } from '@/lib/leaderboard/service';
 
 function revalidateCatalog(slug?: string, oldSlug?: string) {
   try {
@@ -771,6 +772,94 @@ export async function pushOrderToShiprocketAction(orderId: string) {
     console.error('[Admin pushOrderToShiprocket error]', err);
     return {
       error: err instanceof Error ? err.message : 'Failed to sync order with Shiprocket.',
+    };
+  }
+}
+
+export async function linkGuestOrderToCustomerAction(
+  orderId: string,
+  options: {
+    targetUserId?: string;
+    customerIdentifier?: string;
+    includeInLeaderboard?: boolean;
+  } = {}
+) {
+  if (!orderId) return { error: 'Order ID is required' };
+
+  const auth = await requireAdmin();
+  if ('error' in auth) return { error: auth.error };
+
+  try {
+    await connectToDatabase();
+    const isOrderObjectId = /^[0-9a-fA-F]{24}$/.test(orderId);
+    const order = await OrderModel.findOne(
+      isOrderObjectId ? { _id: orderId } : { order_number: orderId }
+    );
+    if (!order) return { error: 'Order not found in database.' };
+
+    if (order.user_id) {
+      return { error: 'Order is already linked to a registered customer account.' };
+    }
+
+    let customer = null;
+    if (options.targetUserId) {
+      customer = await UserModel.findById(options.targetUserId);
+    } else {
+      const lookup =
+        options.customerIdentifier?.trim() ||
+        order.guest_email?.trim() ||
+        (order.shipping_address?.email as string | undefined)?.trim();
+
+      if (!lookup) {
+        return { error: 'Enter a customer email or Customer ID (TTRC-CUS-XXXXX) to link.' };
+      }
+
+      const normalized = lookup.toLowerCase();
+      customer = await UserModel.findOne({
+        $or: [{ email: normalized }, { customer_id: lookup.toUpperCase() }],
+      });
+    }
+
+    if (!customer) {
+      return { error: 'No matching registered customer account found.' };
+    }
+
+    const includeInLeaderboard = Boolean(options.includeInLeaderboard);
+    order.user_id = customer._id.toString();
+    order.leaderboard_eligible = includeInLeaderboard;
+    await order.save();
+
+    await AuditLogModel.create({
+      actor_id: auth.user.id,
+      action: 'order.linked_to_customer',
+      entity: 'order',
+      entity_id: order._id.toString(),
+      metadata: {
+        orderNumber: order.order_number,
+        linkedUserId: customer._id.toString(),
+        customerId: customer.customer_id,
+        customerEmail: customer.email,
+        includeInLeaderboard,
+      },
+    });
+
+    invalidateLeaderboardCache();
+    revalidatePath('/admin/orders');
+    revalidatePath(`/admin/orders/${order._id.toString()}`);
+    revalidatePath('/admin/customers');
+    revalidatePath('/account/orders');
+
+    return {
+      success: true,
+      customerId: customer.customer_id || customer._id.toString(),
+      customerName: customer.full_name,
+      customerEmail: customer.email,
+      includeInLeaderboard,
+    };
+  } catch (err: unknown) {
+    console.error('[Admin linkGuestOrderToCustomer error]', err);
+    return {
+      error: err instanceof Error ? err.message : 'Failed to link guest order to customer.',
     };
   }
 }

@@ -386,6 +386,7 @@ export interface IOrder extends Document {
   confirmation_email_sent_at?: Date;
   shipment_email_sent?: boolean;
   shipment_email_sent_at?: Date;
+  leaderboard_eligible?: boolean;
   created_at: Date;
   updated_at: Date;
 }
@@ -449,6 +450,7 @@ const OrderSchema = new Schema<IOrder>(
     confirmation_email_sent_at: { type: Date },
     shipment_email_sent: { type: Boolean, default: false },
     shipment_email_sent_at: { type: Date },
+    leaderboard_eligible: { type: Boolean, default: true },
   },
   { timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' } }
 );
