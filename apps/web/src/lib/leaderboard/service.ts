@@ -33,6 +33,7 @@ export interface PublicLeaderboardEntry {
 
 export interface AdminLeaderboardEntry extends PublicLeaderboardEntry {
   user_id: string;
+  customer_id?: string;
   full_name: string;
   email: string;
   phone: string;
@@ -232,7 +233,7 @@ export async function getHallOfMakersLeaderboard(
 
   const userIds = aggregated.map((row) => String(row._id));
   const users = await UserModel.find({ _id: { $in: userIds } })
-    .select('public_customer_id show_on_leaderboard full_name email phone addresses')
+    .select('customer_id public_customer_id show_on_leaderboard role full_name email phone addresses')
     .lean();
 
   const userMap = new Map(users.map((u) => [u._id.toString(), u]));
@@ -243,6 +244,7 @@ export async function getHallOfMakersLeaderboard(
     const uid = String(row._id);
     const userDoc = userMap.get(uid);
     if (!userDoc) continue;
+    if (userDoc.role === 'admin' || userDoc.role === 'staff') continue;
     if (userDoc.show_on_leaderboard === false) continue;
 
     const publicId =
@@ -254,6 +256,7 @@ export async function getHallOfMakersLeaderboard(
       results.push({
         rank,
         public_customer_id: publicId,
+        customer_id: userDoc.customer_id || undefined,
         city,
         total_purchase_value: row.total_purchase_value,
         user_id: uid,

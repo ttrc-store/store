@@ -341,8 +341,15 @@ export function AdminHallOfMakersClient({
                       <td className="px-4 py-3 font-mono font-extrabold text-[#844AFB]">
                         #{row.rank}
                       </td>
-                      <td className="px-4 py-3 font-mono font-bold text-slate-900">
-                        {row.public_customer_id}
+                      <td className="px-4 py-3">
+                        <p className="font-mono font-bold text-slate-900">
+                          {row.public_customer_id}
+                        </p>
+                        {row.customer_id && (
+                          <p className="font-mono text-[10px] text-slate-500">
+                            {row.customer_id}
+                          </p>
+                        )}
                       </td>
                       <td className="px-4 py-3 font-semibold text-slate-900">{row.full_name}</td>
                       <td className="px-4 py-3 text-slate-600 font-mono">{row.email}</td>

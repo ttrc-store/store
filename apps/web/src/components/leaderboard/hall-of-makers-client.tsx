@@ -638,9 +638,9 @@ export function HallOfMakersClient({
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
           <div className="p-4 rounded-2xl bg-[#F7F7F8] border border-slate-200 space-y-1.5">
-            <p className="font-bold text-slate-900">Qualifying Orders</p>
+            <p className="font-bold text-slate-900">Signed-In Qualifying Orders</p>
             <p className="text-slate-600 leading-relaxed">
-              Only verified paid orders count towards your total. Cancelled, failed, returned, or refunded order amounts are deducted automatically.
+              Only verified paid orders placed while <strong>signed in</strong> to your TTRC customer account count (guest / fast express checkout orders are excluded). Cancelled, returned, or refunded amounts are deducted automatically.
               {payload.settings.min_qualifying_amount > 0 &&
                 ` Minimum spend to qualify: ${formatRupees(payload.settings.min_qualifying_amount)}.`}
             </p>
