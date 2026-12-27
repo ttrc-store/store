@@ -6,7 +6,6 @@ import { OrderModel, AuditLogModel, CheckoutSessionModel, ProductModel, CouponMo
 import { getAuthenticatedUser } from '@/lib/auth-helpers';
 import { getNextSequenceId, generateBillNumber } from '@/lib/id-generator';
 import { sendOrderConfirmation, sendPaymentConfirmation } from '@/lib/email/resend';
-import { syncOrderToShiprocket } from '@/lib/shipping/sync-order';
 import { invalidateLeaderboardCache } from '@/lib/leaderboard/service';
 
 /**
@@ -102,7 +101,7 @@ export async function POST(request: Request) {
     await connectToDatabase();
 
     // 2. Check if an Order record already exists in database
-    let order = await OrderModel.findOne({
+    const order = await OrderModel.findOne({
       $or: [
         ...(orderNumber ? [{ order_number: orderNumber }, { _id: orderNumber }] : []),
         { razorpay_order_id: orderId },
@@ -288,13 +287,6 @@ export async function POST(request: Request) {
             console.warn('[verify-payment] Email dispatch failed:', emailErr);
           }
         }
-      }
-
-      // Push order to Shiprocket automatically (non-blocking)
-      try {
-        await syncOrderToShiprocket(order, { actorId: user?.id || 'system:verify-payment' });
-      } catch (shipErr) {
-        console.warn('[verify-payment] Non-blocking Shiprocket sync skipped/failed:', shipErr);
       }
 
       return NextResponse.json({
@@ -498,13 +490,6 @@ export async function POST(request: Request) {
       } catch (emailErr) {
         console.warn('[verify-payment] Email dispatch failed:', emailErr);
       }
-    }
-
-    // Push newly paid order to Shiprocket automatically (non-blocking)
-    try {
-      await syncOrderToShiprocket(createdOrder, { actorId: user?.id || 'system:verify-payment' });
-    } catch (shipErr) {
-      console.warn('[verify-payment] Non-blocking Shiprocket sync skipped/failed:', shipErr);
     }
 
     invalidateLeaderboardCache();

@@ -10,7 +10,6 @@ import { revalidatePath } from 'next/cache';
 import { invalidateCatalogCache } from '@/lib/mongodb/catalog';
 import { notifySubscribersOnRestock } from '@/actions/stock-subscriptions';
 import { sendOrderStatusUpdate } from '@/lib/email/resend';
-import { syncOrderToShiprocket } from '@/lib/shipping/sync-order';
 import { invalidateLeaderboardCache } from '@/lib/leaderboard/service';
 
 function revalidateCatalog(slug?: string, oldSlug?: string) {
@@ -660,8 +659,9 @@ export async function updateOrderStatusAction(
     // Update order state
     order.status = targetStatus as any;
     if (trackingNumber) {
-      order.tracking_number = trackingNumber.trim();
-      order.tracking_url = `https://shiprocket.co/tracking/${encodeURIComponent(trackingNumber.trim())}`;
+      const cleanedTracking = trackingNumber.trim();
+      order.tracking_number = cleanedTracking;
+      order.tracking_url = /^https?:\/\//i.test(cleanedTracking) ? cleanedTracking : undefined;
     }
 
     if (adminNote && adminNote.trim()) {
@@ -682,7 +682,7 @@ export async function updateOrderStatusAction(
             customerName: order.shipping_address?.fullName || 'Customer',
             orderNumber: order.order_number,
             status: 'shipped',
-            courierName: 'Shiprocket',
+            courierName: order.courier_name || 'Standard Courier Partner',
             trackingNumber: trackingNumber || order.tracking_number,
             trackingUrl: order.tracking_url,
           });
@@ -723,56 +723,6 @@ export async function updateOrderStatusAction(
   } catch (err: any) {
     console.error('[Admin updateOrderStatus error]', err);
     return { error: err.message || 'Failed to update order status.' };
-  }
-}
-
-export async function pushOrderToShiprocketAction(orderId: string) {
-  if (!orderId) return { error: 'Order ID is required' };
-
-  const auth = await requireAdmin();
-  if ('error' in auth) return { error: auth.error };
-
-  try {
-    await connectToDatabase();
-    const order = await OrderModel.findById(orderId);
-    if (!order) return { error: 'Order not found in database.' };
-
-    if (order.status === 'cancelled' || order.status === 'refunded') {
-      return { error: `Cannot push a ${order.status} order to Shiprocket.` };
-    }
-
-    if (order.payment_method !== 'cod' && order.payment_status !== 'paid') {
-      return {
-        error: 'Cannot push an unpaid online order to Shiprocket. Wait for Razorpay confirmation first.',
-      };
-    }
-
-    const result = await syncOrderToShiprocket(order, {
-      actorId: auth.user.id,
-      assignAwbAndLabel: true,
-    });
-
-    if (!result.synced) {
-      return { error: result.error || 'Failed to push order to Shiprocket.' };
-    }
-
-    revalidatePath('/admin/orders');
-    revalidatePath(`/admin/orders/${orderId}`);
-
-    return {
-      success: true,
-      shiprocketOrderId: result.shiprocketOrderId,
-      shipmentId: result.shipmentId,
-      awbCode: result.awbCode,
-      courierName: result.courierName,
-      labelUrl: result.labelUrl,
-      warning: result.error,
-    };
-  } catch (err: unknown) {
-    console.error('[Admin pushOrderToShiprocket error]', err);
-    return {
-      error: err instanceof Error ? err.message : 'Failed to sync order with Shiprocket.',
-    };
   }
 }
 

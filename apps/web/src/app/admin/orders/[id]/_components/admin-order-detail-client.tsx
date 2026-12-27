@@ -28,7 +28,6 @@ import { formatRupees } from '@/lib/utils';
 import {
   updateOrderStatusAction,
   deleteOrVoidUnpaidOrderAction,
-  pushOrderToShiprocketAction,
   linkGuestOrderToCustomerAction,
 } from '@/actions/admin';
 import { ORDER_STATUS_LABELS } from '@ttrc/shared';
@@ -80,7 +79,6 @@ export default function AdminOrderDetailClient({ order }: { order: any }) {
   const [trackingNumber, setTrackingNumber] = React.useState(order.tracking_number || '');
   const [adminNote, setAdminNote] = React.useState('');
   const [saving, setSaving] = React.useState(false);
-  const [pushingShiprocket, setPushingShiprocket] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
   const [linkingCustomer, setLinkingCustomer] = React.useState(false);
   const [customerLookupInput, setCustomerLookupInput] = React.useState(
@@ -135,29 +133,6 @@ export default function AdminOrderDetailClient({ order }: { order: any }) {
       setErrorMsg(err.message || 'Failed to update order status');
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handlePushShiprocket = async () => {
-    setPushingShiprocket(true);
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    try {
-      const res = await pushOrderToShiprocketAction(order.id);
-      if (res.error) {
-        setErrorMsg(res.error);
-      } else {
-        if (res.awbCode) setTrackingNumber(res.awbCode);
-        setSuccessMsg(
-          res.warning ||
-            `Synced with Shiprocket (Order #${res.shiprocketOrderId}${res.awbCode ? `, AWB: ${res.awbCode}` : ''}).`
-        );
-        router.refresh();
-      }
-    } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to push order to Shiprocket.');
-    } finally {
-      setPushingShiprocket(false);
     }
   };
 
@@ -551,55 +526,6 @@ export default function AdminOrderDetailClient({ order }: { order: any }) {
               {saving ? 'Saving Status...' : 'Apply Status Transition'}
             </button>
           </form>
-
-          {/* Shiprocket API Integration Panel */}
-          {(isPaid || !isOnline) && order.status !== 'cancelled' && order.status !== 'refunded' && (
-            <div className="pt-4 border-t border-slate-100 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                  Shiprocket Automated Dispatch
-                </p>
-                {order.shiprocket_order_id && (
-                  <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                    SR #{order.shiprocket_order_id}
-                  </span>
-                )}
-              </div>
-
-              {order.courier_name && (
-                <p className="text-[11px] text-slate-600">
-                  Courier: <strong className="text-slate-900">{order.courier_name}</strong>
-                </p>
-              )}
-
-              <button
-                type="button"
-                onClick={handlePushShiprocket}
-                disabled={pushingShiprocket}
-                className="w-full py-2 bg-slate-900 hover:bg-black text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors disabled:opacity-50"
-              >
-                {pushingShiprocket ? <Loader2 size={13} className="animate-spin" /> : <Truck size={13} />}
-                {pushingShiprocket
-                  ? 'Syncing with Shiprocket...'
-                  : order.shiprocket_order_id
-                  ? 'Assign AWB & Generate Label'
-                  : 'Push to Shiprocket & Generate AWB'}
-              </button>
-
-              {order.shipping_label_url && (
-                <a
-                  href={order.shipping_label_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="w-full py-2 bg-[#EEE8FA] hover:bg-purple-100 text-[#844AFB] font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors border border-purple-200"
-                >
-                  <Receipt size={13} />
-                  <span>Download Shipping Label PDF</span>
-                  <ExternalLink size={11} />
-                </a>
-              )}
-            </div>
-          )}
 
           {/* Historical Order Notes */}
           {order.notes && (
