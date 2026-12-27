@@ -4,7 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, usePathname } from 'next/navigation';
-import { Search, ShoppingBag, User, Menu, ChevronDown, Truck, ShieldCheck, Heart, GitCompare, Phone, LogOut, Package, MapPin, Star, Shield, Sparkles, Box } from 'lucide-react';
+import { Search, ShoppingBag, User, Menu, ChevronDown, Truck, ShieldCheck, Heart, GitCompare, Phone, LogOut, Package, MapPin, Star, Shield, Sparkles, Box, Trophy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { MegaMenu } from './mega-menu';
@@ -160,6 +160,14 @@ export default function Header({ user: initialUser, categories }: HeaderProps) {
           >
             <Sparkles size={12} className="text-[#AF87F8] animate-pulse" />
             <span>RoboRun 2027</span>
+          </Link>
+          <span className="text-slate-700" aria-hidden="true"> · </span>
+          <Link
+            href="/hall-of-makers"
+            className="flex items-center gap-1.5 text-amber-200 hover:text-white font-bold transition-colors"
+          >
+            <Trophy size={12} className="text-amber-300" />
+            <span>Hall of Makers</span>
           </Link>
           <span className="text-slate-700" aria-hidden="true"> · </span>
           <Link href="/track-order" className="hover:text-white transition-colors">

@@ -517,6 +517,8 @@ export async function getAdminOrderDetailAction(orderId: string): Promise<{
     id: string;
     order_number: string;
     bill_number?: string;
+    user_id?: string | null;
+    leaderboard_eligible?: boolean;
     status: string;
     payment_status: string;
     payment_method: string;
@@ -541,10 +543,18 @@ export async function getAdminOrderDetailAction(orderId: string): Promise<{
     updated_at: string;
     customer?: {
       id?: string;
+      customer_id?: string;
       email?: string;
       full_name?: string;
       phone?: string;
     };
+    matchingCustomer?: {
+      id: string;
+      customer_id?: string;
+      email: string;
+      full_name: string;
+      phone?: string;
+    } | null;
     items: Array<{
       product_id: string;
       product_name: string;
@@ -584,11 +594,20 @@ export async function getAdminOrderDetailAction(orderId: string): Promise<{
     if (!order) return { error: 'Order not found' };
 
     let customerInfo: any = null;
+    let matchingCustomer: {
+      id: string;
+      customer_id?: string;
+      email: string;
+      full_name: string;
+      phone?: string;
+    } | null = null;
+
     if (order.user_id) {
       const userDoc = await UserModel.findById(order.user_id).lean();
       if (userDoc) {
         customerInfo = {
           id: userDoc._id.toString(),
+          customer_id: userDoc.customer_id,
           email: userDoc.email,
           full_name: userDoc.full_name,
           phone: userDoc.phone,
@@ -596,12 +615,29 @@ export async function getAdminOrderDetailAction(orderId: string): Promise<{
       }
     }
 
-    if (!customerInfo && order.guest_email) {
+    if (!customerInfo && (order.guest_email || order.shipping_address?.email)) {
+      const guestMail = (order.guest_email || order.shipping_address?.email || '').trim();
       customerInfo = {
-        email: order.guest_email,
+        email: guestMail,
         full_name: order.shipping_address?.fullName || 'Guest Customer',
         phone: order.shipping_address?.phone || '',
       };
+      if (guestMail) {
+        const candidateUser = await UserModel.findOne({
+          email: guestMail.toLowerCase(),
+        })
+          .select('customer_id email full_name phone')
+          .lean();
+        if (candidateUser) {
+          matchingCustomer = {
+            id: candidateUser._id.toString(),
+            customer_id: candidateUser.customer_id,
+            email: candidateUser.email,
+            full_name: candidateUser.full_name,
+            phone: candidateUser.phone,
+          };
+        }
+      }
     }
 
     // Load audit logs relevant to this order
@@ -620,6 +656,8 @@ export async function getAdminOrderDetailAction(orderId: string): Promise<{
         id: order._id.toString(),
         order_number: order.order_number,
         bill_number: order.bill_number,
+        user_id: order.user_id || null,
+        leaderboard_eligible: order.leaderboard_eligible !== false,
         status: order.status,
         payment_status: order.payment_status,
         payment_method: order.payment_method,
@@ -643,6 +681,7 @@ export async function getAdminOrderDetailAction(orderId: string): Promise<{
         created_at: order.created_at.toISOString(),
         updated_at: order.updated_at.toISOString(),
         customer: customerInfo,
+        matchingCustomer,
         items: order.items.map((item) => ({
           product_id: item.product_id,
           product_name: item.product_name,

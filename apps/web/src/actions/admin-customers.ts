@@ -7,6 +7,7 @@ import { connectToDatabase } from '@/lib/mongodb/client';
 import { UserModel, OrderModel, IUserAddress } from '@/lib/mongodb/models';
 import { requireAdmin } from '@/lib/auth-helpers';
 import { getNextSequenceId } from '@/lib/id-generator';
+import { generateUniquePublicCustomerId } from '@/lib/mongodb/public-customer-id';
 
 // ─── TYPES ───────────────────────────────────────────────────────────────────
 
@@ -269,6 +270,7 @@ export async function createAdminCustomerAction(rawInput: z.infer<typeof CreateC
     }
 
     const customer_id = await getNextSequenceId('CUS');
+    const public_customer_id = await generateUniquePublicCustomerId();
     const password_hash = await bcrypt.hash(password, 10);
 
     const initialAddresses: IUserAddress[] = [];
@@ -288,6 +290,8 @@ export async function createAdminCustomerAction(rawInput: z.infer<typeof CreateC
 
     const newCustomer = await UserModel.create({
       customer_id,
+      public_customer_id,
+      show_on_leaderboard: true,
       full_name,
       email,
       phone: phone || undefined,

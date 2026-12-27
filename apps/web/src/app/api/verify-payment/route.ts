@@ -2,11 +2,11 @@ import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { verifyRazorpaySignature, isRazorpayConfigured, getRazorpayClient } from '@/lib/razorpay';
 import { connectToDatabase } from '@/lib/mongodb/client';
-import { OrderModel, AuditLogModel, CheckoutSessionModel, ProductModel, CouponModel } from '@/lib/mongodb/models';
+import { OrderModel, AuditLogModel, CheckoutSessionModel, ProductModel, CouponModel, LeaderboardWinnerModel } from '@/lib/mongodb/models';
 import { getAuthenticatedUser } from '@/lib/auth-helpers';
 import { getNextSequenceId, generateBillNumber } from '@/lib/id-generator';
 import { sendOrderConfirmation, sendPaymentConfirmation } from '@/lib/email/resend';
-import { syncOrderToShiprocket } from '@/lib/shipping/sync-order';
+import { invalidateLeaderboardCache } from '@/lib/leaderboard/service';
 
 /**
  * POST /api/verify-payment
@@ -101,7 +101,7 @@ export async function POST(request: Request) {
     await connectToDatabase();
 
     // 2. Check if an Order record already exists in database
-    let order = await OrderModel.findOne({
+    const order = await OrderModel.findOne({
       $or: [
         ...(orderNumber ? [{ order_number: orderNumber }, { _id: orderNumber }] : []),
         { razorpay_order_id: orderId },
@@ -289,13 +289,6 @@ export async function POST(request: Request) {
         }
       }
 
-      // Push order to Shiprocket automatically (non-blocking)
-      try {
-        await syncOrderToShiprocket(order, { actorId: user?.id || 'system:verify-payment' });
-      } catch (shipErr) {
-        console.warn('[verify-payment] Non-blocking Shiprocket sync skipped/failed:', shipErr);
-      }
-
       return NextResponse.json({
         success: true,
         verified: true,
@@ -398,9 +391,14 @@ export async function POST(request: Request) {
 
     // Increment coupon usage
     if (session.coupon_code) {
+      const cleanCoupon = session.coupon_code.toUpperCase().trim();
       await CouponModel.findOneAndUpdate(
-        { code: session.coupon_code.toUpperCase().trim() },
+        { code: cleanCoupon },
         { $inc: { usage_count: 1 } }
+      );
+      await LeaderboardWinnerModel.updateOne(
+        { coupon_code: cleanCoupon, status: 'issued' },
+        { $set: { status: 'claimed' } }
       );
     }
 
@@ -494,12 +492,7 @@ export async function POST(request: Request) {
       }
     }
 
-    // Push newly paid order to Shiprocket automatically (non-blocking)
-    try {
-      await syncOrderToShiprocket(createdOrder, { actorId: user?.id || 'system:verify-payment' });
-    } catch (shipErr) {
-      console.warn('[verify-payment] Non-blocking Shiprocket sync skipped/failed:', shipErr);
-    }
+    invalidateLeaderboardCache();
 
     return NextResponse.json({
       success: true,

@@ -21,6 +21,8 @@ export interface IUser extends Document {
   full_name: string;
   phone?: string;
   customer_id?: string;
+  public_customer_id?: string;
+  show_on_leaderboard: boolean;
   role: 'customer' | 'admin' | 'staff';
   avatar_url?: string;
   addresses?: IUserAddress[];
@@ -39,6 +41,8 @@ const UserSchema = new Schema<IUser>(
     full_name: { type: String, required: true },
     phone: { type: String },
     customer_id: { type: String, unique: true, sparse: true },
+    public_customer_id: { type: String, unique: true, sparse: true },
+    show_on_leaderboard: { type: Boolean, default: true },
     role: { type: String, enum: ['customer', 'admin', 'staff'], default: 'customer' },
     avatar_url: { type: String },
     addresses: { type: Array, default: [] },
@@ -360,6 +364,7 @@ export interface IOrder extends Document {
   shipping_total: number;
   shipping_method?: 'standard' | 'express';
   cod_fee: number;
+  refunded_amount_paise?: number;
   total: number;
   shipping_address: Record<string, any>;
   billing_address: Record<string, any>;
@@ -381,6 +386,7 @@ export interface IOrder extends Document {
   confirmation_email_sent_at?: Date;
   shipment_email_sent?: boolean;
   shipment_email_sent_at?: Date;
+  leaderboard_eligible?: boolean;
   created_at: Date;
   updated_at: Date;
 }
@@ -422,6 +428,7 @@ const OrderSchema = new Schema<IOrder>(
     shipping_total: { type: Number, default: 0 },
     shipping_method: { type: String, enum: ['standard', 'express'], default: 'standard' },
     cod_fee: { type: Number, default: 0 },
+    refunded_amount_paise: { type: Number, default: 0 },
     total: { type: Number, required: true },
     shipping_address: { type: Schema.Types.Mixed, required: true },
     billing_address: { type: Schema.Types.Mixed, required: true },
@@ -443,9 +450,12 @@ const OrderSchema = new Schema<IOrder>(
     confirmation_email_sent_at: { type: Date },
     shipment_email_sent: { type: Boolean, default: false },
     shipment_email_sent_at: { type: Date },
+    leaderboard_eligible: { type: Boolean, default: true },
   },
   { timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' } }
 );
+OrderSchema.index({ user_id: 1, status: 1, created_at: -1 });
+OrderSchema.index({ payment_status: 1, status: 1, created_at: -1 });
 
 // ---------------------------------------------------------------------------
 // 6. SITE SETTING SCHEMA
@@ -490,6 +500,7 @@ export interface ICoupon extends Document {
   max_discount_paise?: number;
   usage_limit?: number;
   per_user_limit?: number;
+  assigned_user_id?: string;
   expires_at?: Date;
   is_active: boolean;
   usage_count: number;
@@ -506,6 +517,7 @@ const CouponSchema = new Schema<ICoupon>(
     max_discount_paise: { type: Number },
     usage_limit: { type: Number },
     per_user_limit: { type: Number, default: 1 },
+    assigned_user_id: { type: String, index: true, sparse: true },
     expires_at: { type: Date },
     is_active: { type: Boolean, default: true },
     usage_count: { type: Number, default: 0 },
@@ -607,7 +619,10 @@ const AuditLogSchema = new Schema<IAuditLog>(
 AuditLogSchema.index({ entity: 1, entity_id: 1 });
 AuditLogSchema.index({ created_at: -1 });
 
-// Export Models with cache check for hot-reloading
+// Export Models with cache check for hot-reloading (auto-refresh if schema updated during HMR)
+if (mongoose.models.User && !mongoose.models.User.schema.path('public_customer_id')) {
+  mongoose.deleteModel('User');
+}
 export const UserModel: Model<IUser> =
   mongoose.models.User || mongoose.model<IUser>('User', UserSchema);
 
@@ -621,6 +636,9 @@ export const ProductCompatibilityModel: Model<IProductCompatibility> =
   mongoose.models.ProductCompatibility ||
   mongoose.model<IProductCompatibility>('ProductCompatibility', ProductCompatibilitySchema);
 
+if (mongoose.models.Order && !mongoose.models.Order.schema.path('leaderboard_eligible')) {
+  mongoose.deleteModel('Order');
+}
 export const OrderModel: Model<IOrder> =
   mongoose.models.Order || mongoose.model<IOrder>('Order', OrderSchema);
 
@@ -1526,6 +1544,121 @@ const PrintFileSchema = new Schema<IPrintFile>(
 export const PrintFileModel: Model<IPrintFile> =
   mongoose.models.PrintFile ||
   mongoose.model<IPrintFile>('PrintFile', PrintFileSchema);
+
+// ---------------------------------------------------------------------------
+// 24. HALL OF MAKERS LEADERBOARD SCHEMAS & MODELS
+// ---------------------------------------------------------------------------
+export interface ILeaderboardSettings extends Document {
+  key: string;
+  period_type: 'monthly';
+  min_qualifying_amount: number; // integer paise (default 0)
+  return_window_days: number; // default 7
+  is_enabled: boolean;
+  updated_at: Date;
+}
+
+const LeaderboardSettingsSchema = new Schema<ILeaderboardSettings>(
+  {
+    key: { type: String, required: true, unique: true, default: 'default' },
+    period_type: { type: String, enum: ['monthly'], default: 'monthly' },
+    min_qualifying_amount: { type: Number, default: 0, min: 0 },
+    return_window_days: { type: Number, default: 7, min: 0 },
+    is_enabled: { type: Boolean, default: true },
+  },
+  { timestamps: { createdAt: false, updatedAt: 'updated_at' } }
+);
+
+export const LeaderboardSettingsModel: Model<ILeaderboardSettings> =
+  mongoose.models.LeaderboardSettings ||
+  mongoose.model<ILeaderboardSettings>('LeaderboardSettings', LeaderboardSettingsSchema);
+
+export interface ILeaderboardPrize extends Document {
+  rank: 1 | 2 | 3;
+  prize_type: 'coupon' | 'gift' | 'voucher';
+  discount_mode: 'fixed' | 'percentage';
+  value: number; // integer paise (for fixed/voucher/gift value) or integer 1-100 (for percentage)
+  description: string;
+  image_url?: string;
+  active: boolean;
+  created_at: Date;
+  updated_at: Date;
+}
+
+const LeaderboardPrizeSchema = new Schema<ILeaderboardPrize>(
+  {
+    rank: { type: Number, enum: [1, 2, 3], required: true, index: true },
+    prize_type: { type: String, enum: ['coupon', 'gift', 'voucher'], required: true },
+    discount_mode: { type: String, enum: ['fixed', 'percentage'], default: 'fixed' },
+    value: { type: Number, required: true, min: 0 },
+    description: { type: String, required: true },
+    image_url: { type: String },
+    active: { type: Boolean, default: true, index: true },
+  },
+  { timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' } }
+);
+
+export const LeaderboardPrizeModel: Model<ILeaderboardPrize> =
+  mongoose.models.LeaderboardPrize ||
+  mongoose.model<ILeaderboardPrize>('LeaderboardPrize', LeaderboardPrizeSchema);
+
+export interface ILeaderboardWinnerPrizeSnapshot {
+  prize_type: 'coupon' | 'gift' | 'voucher';
+  discount_mode: 'fixed' | 'percentage';
+  value: number;
+  description: string;
+  image_url?: string;
+}
+
+export interface ILeaderboardWinner extends Document {
+  period_start: Date;
+  period_end: Date;
+  user_id: string;
+  public_customer_id: string;
+  city: string;
+  rank: 1 | 2 | 3;
+  total_purchase_value: number; // integer paise
+  prize_id: string;
+  prize_snapshot: ILeaderboardWinnerPrizeSnapshot;
+  coupon_code?: string | null;
+  status: 'pending' | 'issued' | 'claimed' | 'dispatched';
+  notification_sent_at?: Date;
+  created_at: Date;
+  updated_at: Date;
+}
+
+const LeaderboardWinnerSchema = new Schema<ILeaderboardWinner>(
+  {
+    period_start: { type: Date, required: true, index: true },
+    period_end: { type: Date, required: true },
+    user_id: { type: String, required: true, index: true },
+    public_customer_id: { type: String, required: true },
+    city: { type: String, default: 'India' },
+    rank: { type: Number, enum: [1, 2, 3], required: true },
+    total_purchase_value: { type: Number, required: true },
+    prize_id: { type: String, required: true },
+    prize_snapshot: {
+      prize_type: { type: String, enum: ['coupon', 'gift', 'voucher'], required: true },
+      discount_mode: { type: String, enum: ['fixed', 'percentage'], default: 'fixed' },
+      value: { type: Number, required: true },
+      description: { type: String, required: true },
+      image_url: { type: String },
+    },
+    coupon_code: { type: String, default: null },
+    status: {
+      type: String,
+      enum: ['pending', 'issued', 'claimed', 'dispatched'],
+      default: 'pending',
+    },
+    notification_sent_at: { type: Date },
+  },
+  { timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' } }
+);
+LeaderboardWinnerSchema.index({ period_start: 1, rank: 1 }, { unique: true });
+
+export const LeaderboardWinnerModel: Model<ILeaderboardWinner> =
+  mongoose.models.LeaderboardWinner ||
+  mongoose.model<ILeaderboardWinner>('LeaderboardWinner', LeaderboardWinnerSchema);
+
 
 
 

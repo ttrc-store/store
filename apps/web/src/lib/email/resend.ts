@@ -26,6 +26,7 @@ import {
   renderEnquiryNotificationEmail,
   renderPrintRequestSubmittedEmail,
   renderPrintQuoteSentEmail,
+  renderLeaderboardWinnerEmail,
   OrderConfirmationPayload,
   PaymentConfirmationPayload,
   OrderStatusPayload,
@@ -34,6 +35,7 @@ import {
   EnquiryNotificationPayload,
   PrintRequestSubmittedPayload,
   PrintQuoteSentPayload,
+  LeaderboardWinnerEmailPayload,
 } from './templates';
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
@@ -434,6 +436,22 @@ export async function sendPrintQuoteSentEmail(
   payload: PrintQuoteSentPayload
 ): Promise<SendEmailResult> {
   const rendered = renderPrintQuoteSentEmail(payload);
+  return dispatchWithRetry(
+    payload.toEmail,
+    rendered.subject,
+    rendered.html,
+    rendered.text,
+    'P1'
+  );
+}
+
+/**
+ * P1: Send Hall of Makers Monthly Winner Reward Email
+ */
+export async function sendLeaderboardWinnerEmail(
+  payload: LeaderboardWinnerEmailPayload
+): Promise<SendEmailResult> {
+  const rendered = renderLeaderboardWinnerEmail(payload);
   return dispatchWithRetry(
     payload.toEmail,
     rendered.subject,

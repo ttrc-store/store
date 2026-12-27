@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { connectToDatabase } from '@/lib/mongodb/client';
-import { OrderModel, ProductModel, AuditLogModel, CheckoutSessionModel, CouponModel } from '@/lib/mongodb/models';
+import { OrderModel, ProductModel, AuditLogModel, CheckoutSessionModel, CouponModel, LeaderboardWinnerModel } from '@/lib/mongodb/models';
 import { getNextSequenceId, generateBillNumber } from '@/lib/id-generator';
 import { sendOrderConfirmation, sendPaymentConfirmation } from '@/lib/email/resend';
-import { syncOrderToShiprocket } from '@/lib/shipping/sync-order';
+import { invalidateLeaderboardCache } from '@/lib/leaderboard/service';
 
 /**
  * Razorpay Webhook Handler.
@@ -104,12 +104,6 @@ export async function POST(request: Request) {
             await order.save();
             console.log(`[Razorpay Webhook] ✅ Payment captured for order ${order.order_number} (Bill: ${order.bill_number})`);
 
-            try {
-              await syncOrderToShiprocket(order, { actorId: 'webhook:razorpay' });
-            } catch (shipErr) {
-              console.warn('[Razorpay Webhook] Non-blocking Shiprocket sync warning:', shipErr);
-            }
-
             // Idempotent transactional email dispatch
             if (!order.confirmation_email_sent) {
               const recipientEmail = order.shipping_address?.email || order.guest_email;
@@ -158,9 +152,14 @@ export async function POST(request: Request) {
                 });
               }
               if (session.coupon_code) {
+                const cleanCoupon = session.coupon_code.toUpperCase().trim();
                 await CouponModel.findOneAndUpdate(
-                  { code: session.coupon_code.toUpperCase().trim() },
+                  { code: cleanCoupon },
                   { $inc: { usage_count: 1 } }
+                );
+                await LeaderboardWinnerModel.updateOne(
+                  { coupon_code: cleanCoupon, status: 'issued' },
+                  { $set: { status: 'claimed' } }
                 );
               }
               const newOrderNumber = await getNextSequenceId('ORD');
@@ -201,12 +200,6 @@ export async function POST(request: Request) {
 
               console.log(`[Razorpay Webhook] ✅ Created and captured order ${newOrderNumber} from staged session (Bill: ${newBillNumber})`);
 
-              try {
-                await syncOrderToShiprocket(createdOrder, { actorId: 'webhook:razorpay' });
-              } catch (shipErr) {
-                console.warn('[Razorpay Webhook] Non-blocking Shiprocket sync warning:', shipErr);
-              }
-
               const recipientEmail = createdOrder.shipping_address?.email || createdOrder.guest_email;
               if (recipientEmail) {
                 try {
@@ -242,6 +235,7 @@ export async function POST(request: Request) {
                   console.warn('[Razorpay Webhook] Email dispatch failed:', emailErr);
                 }
               }
+              invalidateLeaderboardCache();
             } else {
               console.warn(`[Razorpay Webhook] No matching order or session found for ${rpOrderId}`);
             }

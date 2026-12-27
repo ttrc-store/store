@@ -22,12 +22,13 @@ import {
   Mail,
   Receipt,
   Trash2,
+  Link2,
 } from 'lucide-react';
 import { formatRupees } from '@/lib/utils';
 import {
   updateOrderStatusAction,
   deleteOrVoidUnpaidOrderAction,
-  pushOrderToShiprocketAction,
+  linkGuestOrderToCustomerAction,
 } from '@/actions/admin';
 import { ORDER_STATUS_LABELS } from '@ttrc/shared';
 
@@ -78,8 +79,12 @@ export default function AdminOrderDetailClient({ order }: { order: any }) {
   const [trackingNumber, setTrackingNumber] = React.useState(order.tracking_number || '');
   const [adminNote, setAdminNote] = React.useState('');
   const [saving, setSaving] = React.useState(false);
-  const [pushingShiprocket, setPushingShiprocket] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
+  const [linkingCustomer, setLinkingCustomer] = React.useState(false);
+  const [customerLookupInput, setCustomerLookupInput] = React.useState(
+    order.matchingCustomer?.email || order.customer?.email || ''
+  );
+  const [includeInLeaderboard, setIncludeInLeaderboard] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [successMsg, setSuccessMsg] = React.useState<string | null>(null);
 
@@ -131,26 +136,30 @@ export default function AdminOrderDetailClient({ order }: { order: any }) {
     }
   };
 
-  const handlePushShiprocket = async () => {
-    setPushingShiprocket(true);
+  const handleLinkGuestOrder = async (targetUserId?: string) => {
+    setLinkingCustomer(true);
     setErrorMsg(null);
     setSuccessMsg(null);
     try {
-      const res = await pushOrderToShiprocketAction(order.id);
+      const res = await linkGuestOrderToCustomerAction(order.id, {
+        targetUserId,
+        customerIdentifier: targetUserId ? undefined : customerLookupInput.trim(),
+        includeInLeaderboard,
+      });
       if (res.error) {
         setErrorMsg(res.error);
       } else {
-        if (res.awbCode) setTrackingNumber(res.awbCode);
         setSuccessMsg(
-          res.warning ||
-            `Synced with Shiprocket (Order #${res.shiprocketOrderId}${res.awbCode ? `, AWB: ${res.awbCode}` : ''}).`
+          `Order linked to ${res.customerName} (${res.customerId})${
+            res.includeInLeaderboard ? ' and included in Hall of Makers.' : ' (excluded from Hall of Makers).'
+          }`
         );
         router.refresh();
       }
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to push order to Shiprocket.');
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to link guest order.');
     } finally {
-      setPushingShiprocket(false);
+      setLinkingCustomer(false);
     }
   };
 
@@ -361,6 +370,11 @@ export default function AdminOrderDetailClient({ order }: { order: any }) {
               <>
                 <p className="font-bold text-slate-900">{order.customer.full_name}</p>
                 <p className="text-slate-600 font-mono">{order.customer.email}</p>
+                {order.customer.customer_id && (
+                  <p className="font-mono text-[11px] font-bold text-[#844AFB]">
+                    {order.customer.customer_id}
+                  </p>
+                )}
                 {order.customer.phone && <p className="text-slate-500 font-mono">Mobile: {order.customer.phone}</p>}
                 {order.customer.id && (
                   <Link
@@ -369,6 +383,49 @@ export default function AdminOrderDetailClient({ order }: { order: any }) {
                   >
                     View Customer Account <ExternalLink size={12} />
                   </Link>
+                )}
+                {!order.user_id && (
+                  <div className="mt-3 pt-3 border-t border-amber-200 bg-amber-50/70 -mx-2 px-3 py-2.5 rounded-xl space-y-2">
+                    <p className="text-[11px] font-bold text-amber-900 flex items-center gap-1.5">
+                      <Link2 size={13} className="text-amber-700" />
+                      <span>Unlinked Guest Checkout</span>
+                    </p>
+                    {order.matchingCustomer ? (
+                      <p className="text-[11px] text-amber-800">
+                        Matching account found: <strong>{order.matchingCustomer.full_name}</strong> ({order.matchingCustomer.customer_id || order.matchingCustomer.email})
+                      </p>
+                    ) : (
+                      <input
+                        type="text"
+                        placeholder="Customer email or TTRC-CUS-XXXXX"
+                        value={customerLookupInput}
+                        onChange={(e) => setCustomerLookupInput(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white text-[11px] font-mono text-slate-900"
+                      />
+                    )}
+                    <label className="flex items-center gap-2 text-[11px] text-slate-700 font-medium cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={includeInLeaderboard}
+                        onChange={(e) => setIncludeInLeaderboard(e.target.checked)}
+                        className="w-3.5 h-3.5 accent-[#844AFB]"
+                      />
+                      <span>Also count toward Hall of Makers leaderboard</span>
+                    </label>
+                    <button
+                      type="button"
+                      disabled={linkingCustomer}
+                      onClick={() => handleLinkGuestOrder(order.matchingCustomer?.id)}
+                      className="w-full py-1.5 px-3 rounded-lg bg-[#844AFB] hover:bg-[#6721F2] text-white font-bold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      {linkingCustomer ? <Loader2 size={12} className="animate-spin" /> : <Link2 size={12} />}
+                      <span>
+                        {order.matchingCustomer
+                          ? `Link to ${order.matchingCustomer.customer_id || 'Matched Customer'}`
+                          : 'Link Order to Customer'}
+                      </span>
+                    </button>
+                  </div>
                 )}
               </>
             ) : (
@@ -469,55 +526,6 @@ export default function AdminOrderDetailClient({ order }: { order: any }) {
               {saving ? 'Saving Status...' : 'Apply Status Transition'}
             </button>
           </form>
-
-          {/* Shiprocket API Integration Panel */}
-          {(isPaid || !isOnline) && order.status !== 'cancelled' && order.status !== 'refunded' && (
-            <div className="pt-4 border-t border-slate-100 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                  Shiprocket Automated Dispatch
-                </p>
-                {order.shiprocket_order_id && (
-                  <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                    SR #{order.shiprocket_order_id}
-                  </span>
-                )}
-              </div>
-
-              {order.courier_name && (
-                <p className="text-[11px] text-slate-600">
-                  Courier: <strong className="text-slate-900">{order.courier_name}</strong>
-                </p>
-              )}
-
-              <button
-                type="button"
-                onClick={handlePushShiprocket}
-                disabled={pushingShiprocket}
-                className="w-full py-2 bg-slate-900 hover:bg-black text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors disabled:opacity-50"
-              >
-                {pushingShiprocket ? <Loader2 size={13} className="animate-spin" /> : <Truck size={13} />}
-                {pushingShiprocket
-                  ? 'Syncing with Shiprocket...'
-                  : order.shiprocket_order_id
-                  ? 'Assign AWB & Generate Label'
-                  : 'Push to Shiprocket & Generate AWB'}
-              </button>
-
-              {order.shipping_label_url && (
-                <a
-                  href={order.shipping_label_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="w-full py-2 bg-[#EEE8FA] hover:bg-purple-100 text-[#844AFB] font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors border border-purple-200"
-                >
-                  <Receipt size={13} />
-                  <span>Download Shipping Label PDF</span>
-                  <ExternalLink size={11} />
-                </a>
-              )}
-            </div>
-          )}
 
           {/* Historical Order Notes */}
           {order.notes && (

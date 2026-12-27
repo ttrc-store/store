@@ -9,6 +9,7 @@ import { ensureDatabaseSeeded } from '@/lib/mongodb/seed';
 import { createSessionCookie, clearSessionCookie, requireAuth, getAuthenticatedUser } from '@/lib/auth-helpers';
 import { checkRateLimit } from '@/lib/security/rate-limiter';
 import { getNextSequenceId } from '@/lib/id-generator';
+import { generateUniquePublicCustomerId } from '@/lib/mongodb/public-customer-id';
 import {
   createOtpChallenge,
   verifyOtpChallenge,
@@ -233,6 +234,7 @@ export async function registerAction(formData: FormData) {
 
     const password_hash = await bcrypt.hash(password, 10);
     const customer_id = await getNextSequenceId('CUS');
+    const public_customer_id = await generateUniquePublicCustomerId();
 
     // If phone number is supplied, ensure it is not already used
     if (phone) {
@@ -254,6 +256,8 @@ export async function registerAction(formData: FormData) {
     // Create user with email_verified: true (OTP verification on hold)
     const newUser = await UserModel.create({
       customer_id,
+      public_customer_id,
+      show_on_leaderboard: true,
       email,
       full_name: fullName || email.split('@')[0],
       phone: phone || undefined,

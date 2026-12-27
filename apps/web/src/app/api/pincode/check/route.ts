@@ -1,20 +1,58 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb/client';
 import { PincodeModel, ProductModel } from '@/lib/mongodb/models';
-import {
-  checkPincodeServiceability,
-  isShiprocketConfigured,
-} from '@/lib/shipping/shiprocket';
-import {
-  DEFAULT_COURIER_FALLBACK_FREIGHT_PAISE,
-  TTRC_STANDARD_HANDLING_FEE_PAISE,
-} from '@/lib/shipping/constants';
+
+const INVALID_GEO_LABELS = new Set(['india', 'na', 'n/a', 'unknown', '']);
+
+function isValidGeoLabel(val?: string | null): val is string {
+  if (!val) return false;
+  return !INVALID_GEO_LABELS.has(val.trim().toLowerCase());
+}
+
+/**
+ * Resolves real Indian city & state via the free public India Post API (zero Shiprocket dependency).
+ */
+async function lookupIndiaPostCityState(
+  pincode: string
+): Promise<{ city: string; state: string } | null> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3000);
+    const res = await fetch(`https://api.postalpincode.in/pincode/${pincode}`, {
+      signal: controller.signal,
+      headers: { Accept: 'application/json' },
+    }).finally(() => clearTimeout(timer));
+
+    if (!res.ok) return null;
+    const json = (await res.json()) as Array<{
+      Status?: string;
+      PostOffice?: Array<{ District?: string; Division?: string; State?: string }>;
+    }>;
+
+    const first = Array.isArray(json) ? json[0] : null;
+    if (!first || first.Status !== 'Success' || !first.PostOffice?.length) {
+      return null;
+    }
+
+    const po = first.PostOffice[0];
+    const city = isValidGeoLabel(po.District)
+      ? po.District.trim()
+      : isValidGeoLabel(po.Division)
+      ? po.Division.trim()
+      : '';
+    const state = isValidGeoLabel(po.State) ? po.State.trim() : '';
+
+    if (!city || !state) return null;
+    return { city, state };
+  } catch {
+    return null;
+  }
+}
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const pincode = searchParams.get('pincode')?.trim() || '';
   const itemsParam = searchParams.get('items')?.trim() || '';
-  const surfaceOnly = searchParams.get('surfaceOnly') === 'true';
 
   if (!pincode || !/^\d{6}$/.test(pincode)) {
     return NextResponse.json(
@@ -26,31 +64,19 @@ export async function GET(req: NextRequest) {
   try {
     await connectToDatabase();
 
-    // Compute authoritative parcel weight from DB product weights if items query param is supplied
-    let weightGrams = Number(searchParams.get('weight')) || 500;
+    // Check if cart items include LiPo/Li-ion battery requiring surface courier
+    let surfaceOnly = false;
     if (itemsParam) {
-      const pairs = itemsParam
+      const ids = itemsParam
         .split(',')
-        .map((entry) => {
-          const [id, qtyStr] = entry.split(':');
-          return { id: id?.trim(), qty: Math.max(1, parseInt(qtyStr || '1', 10) || 1) };
-        })
-        .filter((p) => p.id && /^[0-9a-fA-F]{24}$/.test(p.id));
+        .map((entry) => entry.split(':')[0]?.trim())
+        .filter((id): id is string => Boolean(id && /^[0-9a-fA-F]{24}$/.test(id)));
 
-      if (pairs.length > 0) {
-        const products = await ProductModel.find({
-          _id: { $in: pairs.map((p) => p.id) },
-        })
-          .select('weight_grams')
+      if (ids.length > 0) {
+        const products = await ProductModel.find({ _id: { $in: ids } })
+          .select('contains_battery')
           .lean();
-        const weightMap = new Map(
-          products.map((p) => [p._id.toString(), p.weight_grams || 100])
-        );
-        const summedGrams = pairs.reduce(
-          (sum, p) => sum + (weightMap.get(p.id!) || 100) * p.qty,
-          0
-        );
-        weightGrams = Math.max(500, summedGrams);
+        surfaceOnly = products.some((p) => Boolean((p as { contains_battery?: boolean }).contains_battery));
       }
     }
 
@@ -58,56 +84,33 @@ export async function GET(req: NextRequest) {
     const dbPincode = await PincodeModel.findOne({ pincode }).lean();
 
     if (dbPincode) {
-      const freightChargePaise = DEFAULT_COURIER_FALLBACK_FREIGHT_PAISE;
-      const combinedShippingPaise = freightChargePaise + TTRC_STANDARD_HANDLING_FEE_PAISE;
       return NextResponse.json({
         pincode,
         isServiceable: dbPincode.is_serviceable,
         city: dbPincode.city,
         state: dbPincode.state,
         estimatedDays: 'Dispatch within 10 days (2–4 Days Transit)',
-        courierName: surfaceOnly ? 'Surface Courier (Battery Safe)' : 'Delhivery / BlueDart',
-        freightChargePaise,
-        combinedShippingPaise,
+        courierName: surfaceOnly ? 'Surface Courier (Battery Safe)' : 'BlueDart Air / ST Courier / DTDC',
         codAvailable: false,
+        surfaceOnly,
       });
-    }
-
-    // 1.5 Check live Shiprocket Serviceability API if credentials are configured
-    if (isShiprocketConfigured()) {
-      const srResult = await checkPincodeServiceability(pincode, weightGrams, false, surfaceOnly);
-      if (srResult.isServiceable) {
-        const combinedShippingPaise =
-          srResult.freightChargePaise + TTRC_STANDARD_HANDLING_FEE_PAISE;
-        return NextResponse.json({
-          pincode,
-          isServiceable: true,
-          city: srResult.city,
-          state: srResult.state,
-          estimatedDays: `Estimated ${srResult.estimatedDays.min}–${srResult.estimatedDays.max} Days Transit`,
-          courierName: srResult.courierName,
-          freightChargePaise: srResult.freightChargePaise,
-          combinedShippingPaise,
-          codAvailable: false,
-          surfaceOnly,
-        });
-      }
     }
 
     // 2. Authoritative pan-India postal zone resolution (Origin: Tamil Nadu)
     const prefix = pincode.substring(0, 2);
     const prefixNum = parseInt(prefix, 10);
 
-    let state = 'India';
+    let state = 'Tamil Nadu';
     let city = 'Major Hub';
     let estimatedDays = 'Dispatch within 10 days (3–5 Days Transit)';
-    let courierName = 'Shiprocket / Delhivery';
+    const courierName = surfaceOnly
+      ? 'Surface Courier (Battery Safe)'
+      : 'BlueDart Air / ST Courier / DTDC';
 
     if (prefixNum >= 60 && prefixNum <= 64) {
       state = 'Tamil Nadu';
       city = prefixNum === 64 ? 'Coimbatore Region' : prefixNum === 60 ? 'Chennai Metro' : 'Tamil Nadu';
       estimatedDays = 'Dispatch within 10 days (1–2 Days Express Transit)';
-      courierName = 'BlueDart Air / ST Courier';
     } else if (prefixNum >= 56 && prefixNum <= 59) {
       state = 'Karnataka';
       city = prefixNum === 56 ? 'Bengaluru Metro' : 'Karnataka';
@@ -128,6 +131,24 @@ export async function GET(req: NextRequest) {
       state = prefixNum === 11 ? 'Delhi NCR' : 'Haryana';
       city = 'Delhi NCR';
       estimatedDays = 'Dispatch within 10 days (3–4 Days Transit)';
+    } else if (prefixNum >= 36 && prefixNum <= 39) {
+      state = 'Gujarat';
+      city = 'Gujarat';
+    } else if (prefixNum >= 70 && prefixNum <= 74) {
+      state = 'West Bengal';
+      city = prefixNum === 70 ? 'Kolkata' : 'West Bengal';
+    } else if (prefixNum >= 20 && prefixNum <= 28) {
+      state = 'Uttar Pradesh';
+      city = 'Uttar Pradesh';
+    } else {
+      city = 'Regional Hub';
+    }
+
+    // Upgrade city & state via India Post public lookup when available
+    const indiaPost = await lookupIndiaPostCityState(pincode);
+    if (indiaPost) {
+      city = indiaPost.city;
+      state = indiaPost.state;
     }
 
     return NextResponse.json({
@@ -137,12 +158,10 @@ export async function GET(req: NextRequest) {
       state,
       estimatedDays,
       courierName,
-      freightChargePaise: DEFAULT_COURIER_FALLBACK_FREIGHT_PAISE,
-      combinedShippingPaise:
-        DEFAULT_COURIER_FALLBACK_FREIGHT_PAISE + TTRC_STANDARD_HANDLING_FEE_PAISE,
       codAvailable: false,
+      surfaceOnly,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Pincode Check API Error]', err);
     return NextResponse.json(
       { error: 'Failed to verify pincode serviceability.' },

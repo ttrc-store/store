@@ -10,7 +10,7 @@ import { revalidatePath } from 'next/cache';
 import { invalidateCatalogCache } from '@/lib/mongodb/catalog';
 import { notifySubscribersOnRestock } from '@/actions/stock-subscriptions';
 import { sendOrderStatusUpdate } from '@/lib/email/resend';
-import { syncOrderToShiprocket } from '@/lib/shipping/sync-order';
+import { invalidateLeaderboardCache } from '@/lib/leaderboard/service';
 
 function revalidateCatalog(slug?: string, oldSlug?: string) {
   try {
@@ -659,8 +659,9 @@ export async function updateOrderStatusAction(
     // Update order state
     order.status = targetStatus as any;
     if (trackingNumber) {
-      order.tracking_number = trackingNumber.trim();
-      order.tracking_url = `https://shiprocket.co/tracking/${encodeURIComponent(trackingNumber.trim())}`;
+      const cleanedTracking = trackingNumber.trim();
+      order.tracking_number = cleanedTracking;
+      order.tracking_url = /^https?:\/\//i.test(cleanedTracking) ? cleanedTracking : undefined;
     }
 
     if (adminNote && adminNote.trim()) {
@@ -681,7 +682,7 @@ export async function updateOrderStatusAction(
             customerName: order.shipping_address?.fullName || 'Customer',
             orderNumber: order.order_number,
             status: 'shipped',
-            courierName: 'Shiprocket',
+            courierName: order.courier_name || 'Standard Courier Partner',
             trackingNumber: trackingNumber || order.tracking_number,
             trackingUrl: order.tracking_url,
           });
@@ -725,7 +726,14 @@ export async function updateOrderStatusAction(
   }
 }
 
-export async function pushOrderToShiprocketAction(orderId: string) {
+export async function linkGuestOrderToCustomerAction(
+  orderId: string,
+  options: {
+    targetUserId?: string;
+    customerIdentifier?: string;
+    includeInLeaderboard?: boolean;
+  } = {}
+) {
   if (!orderId) return { error: 'Order ID is required' };
 
   const auth = await requireAdmin();
@@ -733,44 +741,75 @@ export async function pushOrderToShiprocketAction(orderId: string) {
 
   try {
     await connectToDatabase();
-    const order = await OrderModel.findById(orderId);
+    const isOrderObjectId = /^[0-9a-fA-F]{24}$/.test(orderId);
+    const order = await OrderModel.findOne(
+      isOrderObjectId ? { _id: orderId } : { order_number: orderId }
+    );
     if (!order) return { error: 'Order not found in database.' };
 
-    if (order.status === 'cancelled' || order.status === 'refunded') {
-      return { error: `Cannot push a ${order.status} order to Shiprocket.` };
+    if (order.user_id) {
+      return { error: 'Order is already linked to a registered customer account.' };
     }
 
-    if (order.payment_method !== 'cod' && order.payment_status !== 'paid') {
-      return {
-        error: 'Cannot push an unpaid online order to Shiprocket. Wait for Razorpay confirmation first.',
-      };
+    let customer = null;
+    if (options.targetUserId) {
+      customer = await UserModel.findById(options.targetUserId);
+    } else {
+      const lookup =
+        options.customerIdentifier?.trim() ||
+        order.guest_email?.trim() ||
+        (order.shipping_address?.email as string | undefined)?.trim();
+
+      if (!lookup) {
+        return { error: 'Enter a customer email or Customer ID (TTRC-CUS-XXXXX) to link.' };
+      }
+
+      const normalized = lookup.toLowerCase();
+      customer = await UserModel.findOne({
+        $or: [{ email: normalized }, { customer_id: lookup.toUpperCase() }],
+      });
     }
 
-    const result = await syncOrderToShiprocket(order, {
-      actorId: auth.user.id,
-      assignAwbAndLabel: true,
+    if (!customer) {
+      return { error: 'No matching registered customer account found.' };
+    }
+
+    const includeInLeaderboard = Boolean(options.includeInLeaderboard);
+    order.user_id = customer._id.toString();
+    order.leaderboard_eligible = includeInLeaderboard;
+    await order.save();
+
+    await AuditLogModel.create({
+      actor_id: auth.user.id,
+      action: 'order.linked_to_customer',
+      entity: 'order',
+      entity_id: order._id.toString(),
+      metadata: {
+        orderNumber: order.order_number,
+        linkedUserId: customer._id.toString(),
+        customerId: customer.customer_id,
+        customerEmail: customer.email,
+        includeInLeaderboard,
+      },
     });
 
-    if (!result.synced) {
-      return { error: result.error || 'Failed to push order to Shiprocket.' };
-    }
-
+    invalidateLeaderboardCache();
     revalidatePath('/admin/orders');
-    revalidatePath(`/admin/orders/${orderId}`);
+    revalidatePath(`/admin/orders/${order._id.toString()}`);
+    revalidatePath('/admin/customers');
+    revalidatePath('/account/orders');
 
     return {
       success: true,
-      shiprocketOrderId: result.shiprocketOrderId,
-      shipmentId: result.shipmentId,
-      awbCode: result.awbCode,
-      courierName: result.courierName,
-      labelUrl: result.labelUrl,
-      warning: result.error,
+      customerId: customer.customer_id || customer._id.toString(),
+      customerName: customer.full_name,
+      customerEmail: customer.email,
+      includeInLeaderboard,
     };
   } catch (err: unknown) {
-    console.error('[Admin pushOrderToShiprocket error]', err);
+    console.error('[Admin linkGuestOrderToCustomer error]', err);
     return {
-      error: err instanceof Error ? err.message : 'Failed to sync order with Shiprocket.',
+      error: err instanceof Error ? err.message : 'Failed to link guest order to customer.',
     };
   }
 }

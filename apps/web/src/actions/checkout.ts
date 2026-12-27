@@ -11,8 +11,6 @@ import { getRazorpayClient, isRazorpayConfigured } from '@/lib/razorpay';
 
 import { checkRateLimit } from '@/lib/security/rate-limiter';
 import { getNextSequenceId } from '@/lib/id-generator';
-import { checkPincodeServiceability } from '@/lib/shipping/shiprocket';
-import { TTRC_STANDARD_HANDLING_FEE_PAISE } from '@/lib/shipping/constants';
 
 const CheckoutItemSchema = z.object({
   productId: z.string().min(1),
@@ -220,27 +218,14 @@ export async function createOrderAction(raw: CreateOrderInput) {
     }
 
     const subtotalPaise = validatedItems.reduce((s, i) => s + i.lineTotal, 0);
-    // Authoritative shipping calculation:
-    // Live Shiprocket courier freight (by delivery pincode & total parcel weight) + ₹60 TTRC handling fee
-    const totalWeightGrams = Math.max(
-      500,
-      validatedItems.reduce(
-        (sum, item) => sum + (item.product.weight_grams || 100) * item.quantity,
-        0
-      )
-    );
-    let shippingPaise: number;
-    if (shippingMethod === 'express') {
-      shippingPaise = 19900;
-    } else {
-      const srQuote = await checkPincodeServiceability(
-        shippingAddress.pincode,
-        totalWeightGrams,
-        false,
-        false
-      );
-      shippingPaise = srQuote.freightChargePaise + TTRC_STANDARD_HANDLING_FEE_PAISE;
-    }
+    // Authoritative Store Settings shipping calculation (Prepaid Online Only):
+    // Standard delivery uses base_shipping_paise (free when subtotal >= free_shipping_threshold_paise > 0)
+    // Express Priority Air is flat ₹199 (19900 paise)
+    const standardBase = baseShipping || 12000;
+    const qualifiesForFreeShipping =
+      freeShippingThreshold > 0 && subtotalPaise >= freeShippingThreshold;
+    const standardShipping = qualifiesForFreeShipping ? 0 : standardBase;
+    const shippingPaise = shippingMethod === 'express' ? 19900 : standardShipping;
 
     let couponDiscountPaise = 0;
     let appliedCouponDoc: any = null;
@@ -257,7 +242,12 @@ export async function createOrderAction(raw: CreateOrderInput) {
         ],
       });
 
-      if (coupon && subtotalPaise >= coupon.min_order_value_paise) {
+      const withinUsageLimit =
+        !coupon?.usage_limit || (coupon.usage_count || 0) < coupon.usage_limit;
+      const matchesAssignedUser =
+        !coupon?.assigned_user_id || Boolean(user && user.id === coupon.assigned_user_id);
+
+      if (coupon && withinUsageLimit && matchesAssignedUser && subtotalPaise >= coupon.min_order_value_paise) {
         if (coupon.discount_type === 'percentage') {
           couponDiscountPaise = Math.round((subtotalPaise * coupon.discount_value) / 100);
         } else {
@@ -400,6 +390,15 @@ export async function validateCouponAction(code: string, subtotalPaise: number) 
     });
 
     if (!coupon) return { error: 'Coupon not found, expired, or inactive.' };
+    if (coupon.usage_limit && (coupon.usage_count || 0) >= coupon.usage_limit) {
+      return { error: 'This coupon has reached its redemption limit.' };
+    }
+    if (coupon.assigned_user_id) {
+      const auth = await getAuthenticatedUser();
+      if ('error' in auth || auth.user.id !== coupon.assigned_user_id) {
+        return { error: 'This reward coupon is exclusively linked to another TTRC account.' };
+      }
+    }
     if (subtotalPaise < coupon.min_order_value_paise) {
       return {
         error: `Minimum order of ₹${Math.round(coupon.min_order_value_paise / 100)} required.`,
