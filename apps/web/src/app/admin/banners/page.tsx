@@ -398,6 +398,7 @@ export default function AdminBannersPage() {
                           alt={banner.title}
                           fill
                           sizes="80px"
+                          unoptimized={/^https?:\/\//i.test(banner.mediaUrl)}
                           className="object-cover"
                         />
                       )}
@@ -625,7 +626,7 @@ export default function AdminBannersPage() {
                     type="text"
                     value={formData.mediaUrl}
                     onChange={(e) => setFormData((p) => ({ ...p, mediaUrl: e.target.value }))}
-                    placeholder="Or enter direct media URL (/banners/... or https://...)"
+                    placeholder="Or enter direct media URL (/api/media/... or https://...)"
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-red-500 focus:outline-none"
                   />
                 </div>
@@ -649,6 +650,7 @@ export default function AdminBannersPage() {
                           alt="Preview"
                           fill
                           sizes="56px"
+                          unoptimized={/^https?:\/\//i.test(formData.mediaUrl)}
                           className="object-cover"
                         />
                       )}

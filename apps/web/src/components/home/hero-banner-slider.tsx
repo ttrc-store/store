@@ -92,6 +92,8 @@ export function HeroBannerSlider({ banners: propBanners }: HeroBannerSliderProps
     mediaUrl.includes('youtu.be') ||
     mediaUrl.includes('vimeo.com');
 
+  const isExternalMedia = /^https?:\/\//i.test(currentBanner.mediaUrl);
+
   const MediaContent = (
     <div className="relative w-full h-full">
       {isVideo ? (
@@ -120,6 +122,7 @@ export function HeroBannerSlider({ banners: propBanners }: HeroBannerSliderProps
               src={currentBanner.mediaUrl}
               alt=""
               fill
+              unoptimized={isExternalMedia}
               className="object-cover blur-2xl opacity-40 scale-125"
               aria-hidden="true"
             />
@@ -131,6 +134,7 @@ export function HeroBannerSlider({ banners: propBanners }: HeroBannerSliderProps
             width={2000}
             height={2000}
             priority={safeIndex === 0}
+            unoptimized={isExternalMedia}
             className="relative z-10 w-full h-full object-contain transition-transform duration-700 group-hover:scale-[1.02]"
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 420px, 500px"
           />
