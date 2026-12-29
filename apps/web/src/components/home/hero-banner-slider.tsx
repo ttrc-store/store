@@ -11,47 +11,8 @@ interface HeroBannerSliderProps {
   banners?: HeroBannerDTO[];
 }
 
-const FALLBACK_BANNERS: HeroBannerDTO[] = [
-  {
-    id: 'lfr-6-0',
-    mediaUrl: '/banners/special-offer-1.png',
-    title: 'TTRC LF 6.0 Line Follower Robot (Without Battery)',
-    linkUrl: '/product/ttrc-lfr-6-0',
-    offerPrice: '₹2,999',
-    regularPrice: '₹3,799',
-    type: 'image',
-    rotationSeconds: 4,
-    sortOrder: 1,
-    isActive: true,
-  },
-  {
-    id: 'lfr-6-0-pro',
-    mediaUrl: '/banners/special-offer-2.png',
-    title: 'TTRC LF-6.0 PRO Line Follower Robot',
-    linkUrl: '/product/ttrc-lf-6-0-pro-line-follower-robot',
-    offerPrice: '₹4,999',
-    regularPrice: '₹5,999',
-    type: 'image',
-    rotationSeconds: 4,
-    sortOrder: 2,
-    isActive: true,
-  },
-  {
-    id: 'line-x-pro',
-    mediaUrl: '/banners/special-offer-3.png',
-    title: 'TTRC LINE X PRO Line Follower Robot',
-    linkUrl: '/product/ttrc-line-x-pro-line-follower-robot',
-    offerPrice: '₹8,999',
-    regularPrice: '₹10,999',
-    type: 'image',
-    rotationSeconds: 4,
-    sortOrder: 3,
-    isActive: true,
-  },
-];
-
 export function HeroBannerSlider({ banners: propBanners }: HeroBannerSliderProps) {
-  const banners = propBanners && propBanners.length > 0 ? propBanners : FALLBACK_BANNERS;
+  const banners = propBanners || [];
 
   const [currentIndex, setCurrentIndex] = React.useState(0);
   const [isPaused, setIsPaused] = React.useState(false);

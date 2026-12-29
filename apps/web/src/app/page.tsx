@@ -56,10 +56,13 @@ function CategoryGridSkeleton() {
 
 async function HeroSection() {
   const banners = await getActiveHeroBannersAction();
+  const hasBanners = banners.length > 0;
 
   return (
     <section
-      className="relative overflow-hidden bg-white border-b border-[#E5E7EB] lg:min-h-[calc(100vh-140px)] flex items-center"
+      className={`relative overflow-hidden bg-white border-b border-[#E5E7EB] flex items-center ${
+        hasBanners ? 'lg:min-h-[calc(100vh-140px)]' : 'py-10 sm:py-14 lg:py-16'
+      }`}
       aria-label="TTRC Store hero"
     >
       {/* Subtle clean background pattern */}
@@ -74,10 +77,16 @@ async function HeroSection() {
       />
 
       <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 lg:py-8 relative z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
+        <div
+          className={
+            hasBanners
+              ? 'grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center'
+              : 'max-w-3xl'
+          }
+        >
 
           {/* Left: Hero Copy */}
-          <div className="lg:col-span-6 space-y-4 lg:space-y-4 text-left">
+          <div className={`${hasBanners ? 'lg:col-span-6' : ''} space-y-4 lg:space-y-4 text-left`}>
 
             {/* Brand Ecosystem Tagline Badge */}
             <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white border border-[#E5E7EB] shadow-2xs hover:border-[#844AFB]/30 transition-colors">
@@ -146,10 +155,12 @@ async function HeroSection() {
             </div>
           </div>
 
-          {/* Right: Auto-rotating Special Offer Poster Slider (3s interval) */}
-          <div className="lg:col-span-6 flex items-center justify-center">
-            <HeroBannerSlider banners={banners} />
-          </div>
+          {/* Right: Auto-rotating Special Offer Poster Slider (hidden if no active banners exist) */}
+          {hasBanners && (
+            <div className="lg:col-span-6 flex items-center justify-center">
+              <HeroBannerSlider banners={banners} />
+            </div>
+          )}
 
         </div>
       </div>

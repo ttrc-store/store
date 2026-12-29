@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { connectToDatabase } from '@/lib/mongodb/client';
-import { HeroBannerModel, IHeroBanner } from '@/lib/mongodb/models';
+import { HeroBannerModel } from '@/lib/mongodb/models';
 import { requireAdmin } from '@/lib/auth-helpers';
 
 export interface HeroBannerDTO {
@@ -19,45 +19,6 @@ export interface HeroBannerDTO {
   isActive: boolean;
   createdAt?: string;
 }
-
-const DEFAULT_BANNERS = [
-  {
-    title: 'TTRC LF 6.0 Line Follower Robot (Without Battery)',
-    type: 'image' as const,
-    media_url: '/banners/special-offer-1.png',
-    link_url: '/product/ttrc-lfr-6-0',
-    offer_price: '₹2,999',
-    regular_price: '₹3,799',
-    badge: 'Special Offer',
-    rotation_seconds: 3,
-    sort_order: 1,
-    is_active: true,
-  },
-  {
-    title: 'TTRC LF-6.0 PRO Line Follower Robot',
-    type: 'image' as const,
-    media_url: '/banners/special-offer-2.png',
-    link_url: '/product/ttrc-lf-6-0-pro-line-follower-robot',
-    offer_price: '₹4,999',
-    regular_price: '₹5,999',
-    badge: 'Special Offer',
-    rotation_seconds: 3,
-    sort_order: 2,
-    is_active: true,
-  },
-  {
-    title: 'TTRC LINE X PRO Line Follower Robot',
-    type: 'image' as const,
-    media_url: '/banners/special-offer-3.png',
-    link_url: '/product/ttrc-line-x-pro-line-follower-robot',
-    offer_price: '₹8,999',
-    regular_price: '₹10,999',
-    badge: 'Special Offer',
-    rotation_seconds: 3,
-    sort_order: 3,
-    is_active: true,
-  },
-];
 
 function mapDoc(doc: any): HeroBannerDTO {
   return {
@@ -79,37 +40,14 @@ function mapDoc(doc: any): HeroBannerDTO {
 export async function getActiveHeroBannersAction(): Promise<HeroBannerDTO[]> {
   try {
     await connectToDatabase();
-    let banners = await HeroBannerModel.find({ is_active: true })
+    const banners = await HeroBannerModel.find({ is_active: true })
       .sort({ sort_order: 1, created_at: 1 })
       .lean();
-
-    // Cold-start seed initial banners if none exist in the database
-    if (!banners || banners.length === 0) {
-      const existingCount = await HeroBannerModel.countDocuments();
-      if (existingCount === 0) {
-        await HeroBannerModel.insertMany(DEFAULT_BANNERS);
-        banners = await HeroBannerModel.find({ is_active: true })
-          .sort({ sort_order: 1, created_at: 1 })
-          .lean();
-      }
-    }
 
     return (banners || []).map(mapDoc);
   } catch (err) {
     console.error('[Hero Banners] Error fetching active banners:', err);
-    return DEFAULT_BANNERS.map((b, idx) => ({
-      id: `default-${idx + 1}`,
-      title: b.title,
-      type: b.type,
-      mediaUrl: b.media_url,
-      linkUrl: b.link_url,
-      offerPrice: b.offer_price,
-      regularPrice: b.regular_price,
-      badge: b.badge,
-      rotationSeconds: b.rotation_seconds,
-      sortOrder: b.sort_order,
-      isActive: b.is_active,
-    }));
+    return [];
   }
 }
 
@@ -119,18 +57,11 @@ export async function getAllHeroBannersAction(): Promise<{ banners?: HeroBannerD
 
   try {
     await connectToDatabase();
-    let banners = await HeroBannerModel.find()
+    const banners = await HeroBannerModel.find()
       .sort({ sort_order: 1, created_at: 1 })
       .lean();
 
-    if (!banners || banners.length === 0) {
-      await HeroBannerModel.insertMany(DEFAULT_BANNERS);
-      banners = await HeroBannerModel.find()
-        .sort({ sort_order: 1, created_at: 1 })
-        .lean();
-    }
-
-    return { banners: banners.map(mapDoc) };
+    return { banners: (banners || []).map(mapDoc) };
   } catch (err: any) {
     return { error: err.message || 'Failed to fetch banners' };
   }
