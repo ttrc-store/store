@@ -53,7 +53,7 @@ describe('Phase 2 Security Remediations Regression Test Suite', () => {
 
     it('strictly requires bcrypt.compare with no alternative bypasses', () => {
       const authPath = path.join(WEB_SRC, 'actions', 'auth.ts');
-      const content = fs.readFileSync(authPath, 'utf8');
+      const content = fs.readFileSync(authPath, 'utf8').replace(/\r\n/g, '\n');
 
       expect(content).toContain('const isMatch = await bcrypt.compare(password, user.password_hash);');
       expect(content).toContain("if (!isMatch) {\n      return { error: 'Invalid email or password.' };");

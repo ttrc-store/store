@@ -4,7 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, usePathname } from 'next/navigation';
-import { Search, ShoppingBag, User, Menu, ChevronDown, Truck, ShieldCheck, Heart, GitCompare, Phone, LogOut, Package, MapPin, Star, Shield, Sparkles, Box, Trophy } from 'lucide-react';
+import { Search, ShoppingBag, User, Menu, ChevronDown, Truck, ShieldCheck, Heart, GitCompare, Phone, LogOut, Package, MapPin, Star, Shield, Box, Trophy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { MegaMenu } from './mega-menu';
@@ -152,14 +152,6 @@ export default function Header({ user: initialUser, categories }: HeaderProps) {
           >
             <Box size={13} className="text-[#AF87F8]" />
             <span>3D Printing</span>
-          </Link>
-          <span className="text-slate-700" aria-hidden="true"> · </span>
-          <Link
-            href="/events/shaastra-roborun-2027"
-            className="flex items-center gap-1.5 text-purple-200 hover:text-white font-bold transition-colors"
-          >
-            <Sparkles size={12} className="text-[#AF87F8] animate-pulse" />
-            <span>RoboRun 2027</span>
           </Link>
           <span className="text-slate-700" aria-hidden="true"> · </span>
           <Link

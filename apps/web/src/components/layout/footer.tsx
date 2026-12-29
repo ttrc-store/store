@@ -160,7 +160,6 @@ export default function Footer() {
           <ul className="space-y-2 text-xs">
             <li><Link href="/3d-printing" className="text-[#AF87F8] font-bold hover:underline transition-colors flex items-center gap-1">3D Printing Service <span className="text-[10px] bg-[#EEE8FA] text-[#844AFB] px-1.5 py-0.2 rounded font-mono">CAD Studio</span></Link></li>
             <li><Link href="/hall-of-makers" className="text-[#844AFB] font-bold hover:underline transition-colors flex items-center gap-1">Hall of Makers <span className="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded font-mono">Leaderboard</span></Link></li>
-            <li><Link href="/events/shaastra-roborun-2027" className="text-[#844AFB] font-bold hover:underline transition-colors flex items-center gap-1">RoboRun 2027 Event <span className="text-[10px] bg-purple-100 text-[#844AFB] px-1.5 py-0.2 rounded font-mono">Special</span></Link></li>
             <li><Link href="/category/gamified-robots" className="text-slate-600 hover:text-[#844AFB] transition-colors">Gamified Robots</Link></li>
             <li><Link href="/category/stem-kits" className="text-slate-600 hover:text-[#844AFB] transition-colors">STEM Kits</Link></li>
             <li><Link href="/category/motors" className="text-slate-600 hover:text-[#844AFB] transition-colors">Motors & Drivers</Link></li>

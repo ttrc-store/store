@@ -11,12 +11,11 @@ export const revalidate = 1800; // 30 minutes ISR
 const CANONICAL_URL = 'https://www.ttrc.store/offers';
 
 export const metadata: Metadata = {
-  title: 'RoboRun 2027 & Robotics Offers | TTRC Store India',
+  title: 'Robotics Offers & Special Deals | TTRC Store India',
   description:
-    'Explore exclusive competition robotics offers and special discounts at TTRC Store India. Flat savings on Line Follower Robot kits for Shaastra 2027 RoboRun, Arduino & ESP32 STEM kits, LiPo batteries, and sensors with fast pan-India delivery.',
+    'Explore exclusive robotics offers and special discounts at TTRC Store India. Flat savings on Line Follower Robot kits, Arduino & ESP32 STEM kits, LiPo batteries, and sensors with fast pan-India delivery.',
   keywords: [
     'competition robotics offers',
-    'shaastra 2027 roborun discounts',
     'line follower robot kit offer',
     'robotics offers india',
     'line follower robot deals',
@@ -31,9 +30,9 @@ export const metadata: Metadata = {
     canonical: CANONICAL_URL,
   },
   openGraph: {
-    title: 'RoboRun 2027 & Robotics Offers — TTRC Store India',
+    title: 'Robotics Offers & Special Deals — TTRC Store India',
     description:
-      'Build for Shaastra 2027 RoboRun with special robotics deals. Flat discounts on competition Line Follower Robots, STEM kits, motors, sensors, and LiPo batteries.',
+      'Flat discounts on competition Line Follower Robots, STEM kits, motors, sensors, and LiPo batteries.',
     url: CANONICAL_URL,
     siteName: 'TTRC Store',
     locale: 'en_IN',
@@ -49,7 +48,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'RoboRun 2027 & Robotics Offers | TTRC Store',
+    title: 'Robotics Offers & Special Deals | TTRC Store',
     description:
       'Save on genuine Indian robotics kits, high-speed line followers, sensors, and controllers.',
     images: ['https://www.ttrc.store/brand/ttrc-logo.png'],
@@ -95,7 +94,7 @@ export default async function OffersPage() {
         '@type': 'CollectionPage',
         '@id': `${CANONICAL_URL}#webpage`,
         url: CANONICAL_URL,
-        name: 'RoboRun 2027 & Competition Robotics Offers | TTRC Store India',
+        name: 'Competition Robotics Offers | TTRC Store India',
         description:
           'Explore exclusive competition robotics offers and special discounts at TTRC Store India. Flat savings on Line Follower Robot kits, Arduino & ESP32 STEM kits, and LiPo batteries.',
         breadcrumb: {
@@ -170,7 +169,7 @@ export default async function OffersPage() {
             <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-slate-500 font-medium">
               <Link href="/" className="hover:text-slate-900 transition-colors">Home</Link>
               <ChevronRight size={12} className="text-slate-400" />
-              <span className="text-[#844AFB] font-bold">RoboRun 2027 &amp; Offers</span>
+              <span className="text-[#844AFB] font-bold">Robotics Offers</span>
             </nav>
           </div>
         </div>
@@ -181,7 +180,7 @@ export default async function OffersPage() {
             <div className="text-center max-w-3xl mx-auto space-y-4">
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#EEE8FA] border border-purple-200 text-[#844AFB] text-xs font-bold uppercase tracking-wider shadow-xs">
                 <Sparkles size={14} className="text-[#844AFB]" />
-                Competition Season &bull; Shaastra 2027 Ready
+                Competition Season &bull; Special Offers
               </div>
 
               <h1 className="text-3xl sm:text-5xl font-black text-[#14141A] tracking-tight font-heading">
@@ -189,7 +188,7 @@ export default async function OffersPage() {
               </h1>
 
               <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-                Elevate your robotics game for Shaastra 2027 RoboRun and college competitions. Get exclusive discounts on competition-proven
+                Elevate your robotics game for engineering techfests and college competitions. Get exclusive discounts on competition-proven
                 Line Follower Robots, high-speed controllers, LiPo battery packs, and STEM kits with fast pan-India delivery.
               </p>
 
@@ -222,7 +221,7 @@ export default async function OffersPage() {
               <div>
                 <span className="text-xs font-bold text-[#844AFB] uppercase tracking-wider">Competition Highlights</span>
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-[#14141A] mt-1 font-heading">
-                  RoboRun &amp; Competition Edition Robotics Platforms
+                  Competition Edition Robotics Platforms
                 </h2>
               </div>
               <Link
@@ -384,7 +383,7 @@ export default async function OffersPage() {
               <div className="space-y-2 p-4 rounded-xl bg-slate-50 border border-slate-100">
                 <Zap size={22} className="mx-auto text-[#844AFB]" />
                 <h4 className="text-xs font-bold text-[#14141A]">Competition Ready</h4>
-                <p className="text-[11px] text-slate-500">Built for Shaastra, Technoxian, Robofest, &amp; Techfests</p>
+                <p className="text-[11px] text-slate-500">Built for national robotics techfests &amp; engineering events</p>
               </div>
               <div className="space-y-2 p-4 rounded-xl bg-slate-50 border border-slate-100">
                 <Tag size={22} className="mx-auto text-[#844AFB]" />

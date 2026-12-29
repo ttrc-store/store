@@ -13,18 +13,6 @@ interface HeroBannerSliderProps {
 
 const FALLBACK_BANNERS: HeroBannerDTO[] = [
   {
-    id: 'shaastra-roborun-2027',
-    mediaUrl: '/banners/shaastra-roborun-2027.webp',
-    title: 'IIT Madras Shaastra 2027 RoboRun — Build Your Line Follower with TTRC',
-    linkUrl: '/events/shaastra-roborun-2027',
-    offerPrice: '₹60K Prize Pool',
-    regularPrice: 'IIT Madras',
-    type: 'image',
-    rotationSeconds: 5,
-    sortOrder: 1,
-    isActive: true,
-  },
-  {
     id: 'lfr-6-0',
     mediaUrl: '/banners/special-offer-1.png',
     title: 'TTRC LF 6.0 Line Follower Robot (Without Battery)',
@@ -33,7 +21,7 @@ const FALLBACK_BANNERS: HeroBannerDTO[] = [
     regularPrice: '₹3,799',
     type: 'image',
     rotationSeconds: 4,
-    sortOrder: 2,
+    sortOrder: 1,
     isActive: true,
   },
   {
@@ -45,7 +33,7 @@ const FALLBACK_BANNERS: HeroBannerDTO[] = [
     regularPrice: '₹5,999',
     type: 'image',
     rotationSeconds: 4,
-    sortOrder: 3,
+    sortOrder: 2,
     isActive: true,
   },
   {
@@ -57,7 +45,7 @@ const FALLBACK_BANNERS: HeroBannerDTO[] = [
     regularPrice: '₹10,999',
     type: 'image',
     rotationSeconds: 4,
-    sortOrder: 4,
+    sortOrder: 3,
     isActive: true,
   },
 ];
@@ -115,33 +103,33 @@ export function HeroBannerSlider({ banners: propBanners }: HeroBannerSliderProps
     setTouchStartX(null);
   };
 
+  const mediaUrl = currentBanner?.mediaUrl || '';
+  const isEmbedVideo =
+    mediaUrl.includes('youtube.com') ||
+    mediaUrl.includes('youtu.be') ||
+    mediaUrl.includes('vimeo.com');
+
+  const embedUrl = React.useMemo(() => {
+    if (!isEmbedVideo || !mediaUrl) return null;
+    const ytMatch = mediaUrl.match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i);
+    if (ytMatch && ytMatch[1]) {
+      return `https://www.youtube-nocookie.com/embed/${ytMatch[1]}?autoplay=1&mute=1&loop=1&playlist=${ytMatch[1]}&controls=0`;
+    }
+    const vimeoMatch = mediaUrl.match(/(?:vimeo\.com\/)(\d+)/i);
+    if (vimeoMatch && vimeoMatch[1]) {
+      return `https://player.vimeo.com/video/${vimeoMatch[1]}?autoplay=1&muted=1&loop=1&autopause=0&controls=0`;
+    }
+    return mediaUrl;
+  }, [mediaUrl, isEmbedVideo]);
+
   if (!currentBanner) return null;
 
   const isVideo =
     currentBanner.type === 'video' ||
-    currentBanner.mediaUrl.match(/\.(mp4|webm|mov|ogg)$/i) ||
-    currentBanner.mediaUrl.includes('youtube.com') ||
-    currentBanner.mediaUrl.includes('youtu.be') ||
-    currentBanner.mediaUrl.includes('vimeo.com');
-
-  const isEmbedVideo =
-    currentBanner.mediaUrl.includes('youtube.com') ||
-    currentBanner.mediaUrl.includes('youtu.be') ||
-    currentBanner.mediaUrl.includes('vimeo.com');
-
-  const embedUrl = React.useMemo(() => {
-    if (!isEmbedVideo) return null;
-    const url = currentBanner.mediaUrl;
-    const ytMatch = url.match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i);
-    if (ytMatch && ytMatch[1]) {
-      return `https://www.youtube-nocookie.com/embed/${ytMatch[1]}?autoplay=1&mute=1&loop=1&playlist=${ytMatch[1]}&controls=0`;
-    }
-    const vimeoMatch = url.match(/(?:vimeo\.com\/)(\d+)/i);
-    if (vimeoMatch && vimeoMatch[1]) {
-      return `https://player.vimeo.com/video/${vimeoMatch[1]}?autoplay=1&muted=1&loop=1&autopause=0&controls=0`;
-    }
-    return url;
-  }, [currentBanner.mediaUrl, isEmbedVideo]);
+    mediaUrl.match(/\.(mp4|webm|mov|ogg)$/i) ||
+    mediaUrl.includes('youtube.com') ||
+    mediaUrl.includes('youtu.be') ||
+    mediaUrl.includes('vimeo.com');
 
   const MediaContent = (
     <div className="relative w-full h-full">

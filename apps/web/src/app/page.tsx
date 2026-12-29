@@ -2,7 +2,6 @@ import * as React from 'react';
 export const revalidate = 60;
 
 import Link from 'next/link';
-import Image from 'next/image';
 import { Suspense } from 'react';
 import {
   ArrowRight,
@@ -16,9 +15,6 @@ import {
   ChevronRight,
   Target,
   Rocket,
-  Calendar,
-  MapPin,
-  Trophy,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CategoryCard } from '@/components/store/category-card';
@@ -117,14 +113,14 @@ async function HeroSection() {
                   <ArrowRight size={16} />
                 </Button>
               </Link>
-              <Link href="/events/shaastra-roborun-2027">
+              <Link href="/3d-printing">
                 <Button
                   variant="outline"
                   size="default"
                   className="gap-2 border-[#E5E7EB] hover:border-[#844AFB] text-[#14141A] hover:text-[#844AFB] bg-white font-extrabold text-xs sm:text-sm px-5 h-10 sm:h-11 rounded-xl transition-all"
                 >
                   <span className="w-2 h-2 rounded-full bg-[#844AFB]" />
-                  <span>Shaastra 2027 RoboRun</span>
+                  <span>3D Printing Service</span>
                 </Button>
               </Link>
             </div>
@@ -205,111 +201,6 @@ function TrustStrip() {
               </div>
             </div>
           ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ─── IIT Madras Shaastra 2027 RoboRun Spotlight ──────────────────────────────
-
-function ShaastraRoboRunSpotlight() {
-  return (
-    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" aria-label="Shaastra 2027 RoboRun Competition">
-      <div className="relative overflow-hidden rounded-3xl border border-[#E5E7EB] bg-white shadow-xs hover:shadow-md transition-shadow">
-        <div className="grid grid-cols-1 lg:grid-cols-12 items-center">
-          {/* Banner Graphic */}
-          <div className="lg:col-span-7 relative aspect-[21/9] sm:aspect-[2.3/1] lg:aspect-auto lg:h-full min-h-[220px] sm:min-h-[280px] bg-[#14141A] overflow-hidden">
-            <Image
-              src="/banners/shaastra-roborun-2027.webp"
-              alt="IIT Madras Shaastra 2027 RoboRun Competition"
-              fill
-              className="object-cover object-center"
-              priority
-            />
-            <div className="absolute top-3 left-3 flex items-center gap-2">
-              <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-[#844AFB] text-white shadow-md">
-                Live Event
-              </span>
-              <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#14141A]/80 backdrop-blur-md text-white border border-white/20">
-                IIT Madras SAC
-              </span>
-            </div>
-          </div>
-
-          {/* Event Content & Action */}
-          <div className="lg:col-span-5 p-6 sm:p-8 space-y-4 text-left">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#844AFB]">
-                  Autonomous Line Follower Challenge
-                </span>
-              </div>
-              <h3 className="font-heading text-2xl sm:text-3xl font-extrabold text-[#14141A] tracking-tight leading-tight">
-                RoboRun 2027
-              </h3>
-              <p className="text-xs font-semibold text-[#6B7280]">
-                Shaastra 2027 · Indian Institute of Technology (IIT) Madras
-              </p>
-            </div>
-
-            <p className="text-xs sm:text-sm text-[#14141A] leading-relaxed">
-              Build your autonomous line follower bot with TTRC kits and components. Compete at the Student Activity Centre, IIT Madras with ₹60,000 in prizes.
-            </p>
-
-            <div className="grid grid-cols-2 gap-2.5 py-1">
-              <div className="p-2.5 rounded-xl bg-[#F7F7F8] border border-[#E5E7EB]">
-                <p className="text-[10px] text-[#6B7280] uppercase font-bold tracking-wider flex items-center gap-1">
-                  <Trophy size={11} className="text-[#844AFB]" />
-                  <span>Prize Pool</span>
-                </p>
-                <p className="text-sm font-extrabold text-[#844AFB]">₹60,000</p>
-              </div>
-              <div className="p-2.5 rounded-xl bg-[#F7F7F8] border border-[#E5E7EB]">
-                <p className="text-[10px] text-[#6B7280] uppercase font-bold tracking-wider flex items-center gap-1">
-                  <Calendar size={11} className="text-[#6B7280]" />
-                  <span>Video Deadline</span>
-                </p>
-                <p className="text-sm font-extrabold text-[#14141A]">15 Dec 2026</p>
-              </div>
-              <div className="p-2.5 rounded-xl bg-[#F7F7F8] border border-[#E5E7EB]">
-                <p className="text-[10px] text-[#6B7280] uppercase font-bold tracking-wider flex items-center gap-1">
-                  <Calendar size={11} className="text-[#6B7280]" />
-                  <span>Main Event</span>
-                </p>
-                <p className="text-sm font-extrabold text-[#14141A]">06 Jan 2027</p>
-              </div>
-              <div className="p-2.5 rounded-xl bg-[#F7F7F8] border border-[#E5E7EB]">
-                <p className="text-[10px] text-[#6B7280] uppercase font-bold tracking-wider flex items-center gap-1">
-                  <MapPin size={11} className="text-[#6B7280]" />
-                  <span>Bot Size</span>
-                </p>
-                <p className="text-sm font-extrabold text-[#14141A]">&lt; 20 × 20 cm</p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link href="/events/shaastra-roborun-2027" className="flex-1 min-w-[140px]">
-                <Button className="w-full bg-[#844AFB] hover:bg-[#6721F2] text-white font-bold text-xs h-10 rounded-xl shadow-md shadow-purple-900/20 transition-all">
-                  <span>Build with TTRC</span>
-                  <ArrowRight size={14} className="ml-1.5" />
-                </Button>
-              </Link>
-              <a
-                href="https://unstop.com/competitions/roborun-2027-iit-madras-1775922"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex-1 min-w-[140px]"
-              >
-                <Button
-                  variant="outline"
-                  className="w-full border-[#E5E7EB] hover:border-[#844AFB] hover:text-[#844AFB] text-[#14141A] font-bold text-xs h-10 rounded-xl bg-white transition-colors"
-                >
-                  Register on Unstop
-                </Button>
-              </a>
-            </div>
-          </div>
         </div>
       </div>
     </section>
@@ -732,10 +623,7 @@ export default function HomePage() {
       {/* 2. Trust strip — static, instant */}
       <TrustStrip />
 
-      {/* 3. Shaastra 2027 RoboRun Spotlight */}
-      <ShaastraRoboRunSpotlight />
-
-      {/* 4. Categories — streams in */}
+      {/* 3. Categories — streams in */}
       <Suspense
         fallback={
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
